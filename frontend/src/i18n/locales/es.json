@@ -1623,5 +1623,6 @@
  "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": {
   "one": "«{title}» y todo su contenido ({n} fuente, chats y notas) se eliminarán para siempre y no se podrán recuperar. Si quieres conservar una copia, usa antes «Exportar .zip».",
   "other": "«{title}» y todo su contenido ({n} fuentes, chats y notas) se eliminarán para siempre y no se podrán recuperar. Si quieres conservar una copia, usa antes «Exportar .zip»."
- }
+ },
+  "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Costo por hora (hora de Vietnam, GMT+7; pasa el cursor para ver detalles)"
 }
