@@ -552,6 +552,16 @@ function citationLines(citations, withNotebook) {
   return lines;
 }
 
+function citationData(citations) {
+  return citations.map((c) => ({
+    n: c.n,
+    chunk_id: c.chunk_id,
+    source_id: c.source_id,
+    source_title: c.source_title,
+    page: c.page_label || c.page,
+  }));
+}
+
 async function collectAnswer(ctx, events) {
   const out = { answer: "", citations: [], usage: null, modelLabel: "", messageId: null, sessionId: null, error: null };
   let lastReport = 0;
@@ -850,13 +860,7 @@ const TOOLS = [
         text: lines.join("\n"),
         data: {
           answer: r.answer,
-          citations: r.citations.map((c) => ({
-            n: c.n,
-            chunk_id: c.chunk_id,
-            source_id: c.source_id,
-            source_title: c.source_title,
-            page: c.page_label || c.page,
-          })),
+          citations: citationData(r.citations),
           suggestions: r.suggestions || [],
           model: r.modelLabel,
           cost_usd: r.cost,
@@ -995,9 +999,18 @@ const TOOLS = [
       const cost = usage && typeof usage.cost_usd === "number" ? usage.cost_usd : null;
       const content = note.content || "";
       const shown = content.length > 30000 ? `${content.slice(0, 30000)}\n\n[Đã cắt: đọc đủ bằng read_note]` : content;
+      const citations = note.citations || [];
       return {
-        text: `Đã lưu ghi chú "${note.title || task}" (id ${note.id}) vào "${nb.title}"${cost != null ? ` · chi phí $${cost.toFixed(4)}` : ""}.\n\n${shown}`,
-        data: { status: "created", note_id: note.id, notebook_id: nb.id, title: note.title || null, kind: note.kind || task, cost_usd: cost },
+        text: `Đã lưu ghi chú "${note.title || task}" (id ${note.id}) vào "${nb.title}"${cost != null ? ` · chi phí $${cost.toFixed(4)}` : ""}.\n\n${[shown, ...citationLines(citations, false)].join("\n")}`,
+        data: {
+          status: "created",
+          note_id: note.id,
+          notebook_id: nb.id,
+          title: note.title || null,
+          kind: note.kind || task,
+          citations: citationData(citations),
+          cost_usd: cost,
+        },
       };
     },
   },
@@ -1046,7 +1059,7 @@ const TOOLS = [
   {
     name: "read_note",
     title: "Read a note",
-    description: "Read the full Markdown content of a note.",
+    description: "Read the full Markdown content of a note, with the sources behind its numbered citations (open a passage with get_chunk).",
     inputSchema: {
       type: "object",
       properties: { note_id: { type: "string" } },
@@ -1056,7 +1069,19 @@ const TOOLS = [
     annotations: READ,
     async run({ note_id }, ctx) {
       const n = await api(ctx, "GET", `/api/notes/${enc(note_id)}`);
-      return `# ${n.title}\n(kind: ${n.kind}, cập nhật ${n.updated_at})\n\n${n.content}`;
+      const citations = n.citations || [];
+      return {
+        text: [`# ${n.title}\n(kind: ${n.kind}, cập nhật ${n.updated_at})\n\n${n.content}`, ...citationLines(citations, false)].join("\n"),
+        data: {
+          note_id: n.id,
+          notebook_id: n.notebook_id,
+          kind: n.kind,
+          title: n.title,
+          updated_at: n.updated_at,
+          content: n.content,  // có ứng dụng chỉ đưa phần dữ liệu này cho AI (#163)
+          citations: citationData(citations),
+        },
+      };
     },
   },
   {

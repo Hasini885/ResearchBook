@@ -30,6 +30,11 @@ function sse(res, events, delayMs = 0) {
   next();
 }
 
+const NOTE_CITATIONS = [
+  { n: 1, chunk_id: 7, source_id: "s1", source_title: "Lịch sử cà phê", page: 3, page_end: 4, page_label: "iv–v", quote: "x" },
+  { n: 2, chunk_id: 9, source_id: "s2", source_title: "Ghi chép", page: null, page_end: null, page_label: null, quote: "y" },
+];
+
 function fakeBackend() {
   const srv = http.createServer((req, res) => {
     let body = Buffer.alloc(0);
@@ -55,6 +60,8 @@ function fakeBackend() {
       if (u === "/api/notebooks") return send(200, NOTEBOOKS);
       if (["/api/notebooks/nb2/notes", "/api/notebooks/nb2/chat-sessions", "/api/notebooks/nb2/sources"].includes(u)) return send(200, []);
       if (u === "/api/notes/n1") return send(200, { id: "n1", notebook_id: "nb1", kind: "manual", title: "Ghi chú", content: "Dòng đầu", updated_at: "x" });
+      if (u === "/api/notes/n9") return send(200, { id: "n9", notebook_id: "nb1", kind: "presentation", title: "Bản trình bày 6 trang chiếu", content: "# Deck\n\n## Trang 1\n- Ý [1]", updated_at: "x", citations: NOTE_CITATIONS.slice(0, 1) });
+      if (u === "/api/notes/n2") return send(200, { id: "n2", notebook_id: "nb1", kind: "report", title: "Cà phê", content: "Cà phê đến từ Ethiopia [1][2].", updated_at: "x", citations: NOTE_CITATIONS });
       if (u === "/api/notebooks/nb1/chat") {
         seen.chats.push(JSON.parse(body.toString("utf8")));
         return sse(res, [
@@ -73,7 +80,7 @@ function fakeBackend() {
           ["progress", { stage: "write", done: 0, total: 1, message: "Đang viết kết quả…" }],
           ["token", { text: "# Deck\n\n## Trang 1\n- Ý [1]" }],
           ["usage", { cost_usd: 0.002 }],
-          ["done", { note_id: "n9", note: { id: "n9", kind: "presentation", title: "Bản trình bày 6 trang chiếu", content: "# Deck\n\n## Trang 1\n- Ý [1]" } }],
+          ["done", { note_id: "n9", note: { id: "n9", kind: "presentation", title: "Bản trình bày 6 trang chiếu" } }],
         ]);
       }
       if (u === "/api/notebooks/nb1/retrieve") {
@@ -260,6 +267,22 @@ async function main() {
       assert.deepStrictEqual(seen.studio[0], { task: "presentation", body: { topic: "Hai mốc lịch sử", count: 6 } });
       assert.strictEqual(r13[3].result.structuredContent.kind, "presentation");
       assert.match(text(r13[3]), /## Trang 1/);
+    });
+    const notes = await mcp(env, [call("read_note", { note_id: "n2" }), call("read_note", { note_id: "n1" })]);
+    check("192 read_note / create_studio_note: có danh sách nguồn của [1], [2]", () => {
+      const cites = [
+        { n: 1, chunk_id: 7, source_id: "s1", source_title: "Lịch sử cà phê", page: "iv–v" },
+        { n: 2, chunk_id: 9, source_id: "s2", source_title: "Ghi chép", page: null },
+      ];
+      assert.match(text(notes[0]), /Ethiopia \[1\]\[2\]\.\n\nNguồn:\n\[1\] Lịch sử cà phê, tr\. iv–v \(chunk_id 7\)\n\[2\] Ghi chép \(chunk_id 9\)$/);
+      assert.deepStrictEqual(notes[0].result.structuredContent, {
+        note_id: "n2", notebook_id: "nb1", kind: "report", title: "Cà phê", updated_at: "x", content: "Cà phê đến từ Ethiopia [1][2].", citations: cites,
+      });
+      assert.ok(!text(notes[1]).includes("Nguồn:"));
+      assert.strictEqual(notes[1].result.structuredContent.content, "Dòng đầu");
+      assert.deepStrictEqual(notes[1].result.structuredContent.citations, []);
+      assert.match(text(r13[3]), /\[1\] Lịch sử cà phê, tr\. iv–v \(chunk_id 7\)/);
+      assert.deepStrictEqual(r13[3].result.structuredContent.citations, cites.slice(0, 1));
     });
 
     const r6 = await mcp(env, [
