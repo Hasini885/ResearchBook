@@ -200,6 +200,15 @@ def _reasons(err: dict) -> set[str]:
     return out
 
 
+def _quota_ids(err: dict) -> str:
+    """Tên các hạn mức bị vượt, ví dụ GenerateRequestsPerMinutePerProjectPerModel-FreeTier."""
+    return " ".join(
+        str(v.get("quotaId") or "")
+        for d in err.get("details") or [] if isinstance(d, dict)
+        for v in d.get("violations") or [] if isinstance(v, dict)
+    )
+
+
 def _code(err: dict, http_status: int | None = None) -> str:
     status = str(err.get("status") or "")
     message = str(err.get("message") or "")
@@ -210,6 +219,12 @@ def _code(err: dict, http_status: int | None = None) -> str:
     if status == "PERMISSION_DENIED":
         return "auth" if ("api key" in low or "leaked" in low) else "permission"
     if status == "RESOURCE_EXHAUSTED":
+        # Google dùng cùng một câu "check your plan and billing details" cho mọi hạn mức; chỉ quotaId phân biệt được.
+        quota_ids = _quota_ids(err)
+        if "PerDay" in quota_ids:
+            return "quota"
+        if "PerMinute" in quota_ids:
+            return "rate_limit"
         quota_words = ("billing", "credit", "prepay", "balance", "per day", "perday")
         return "quota" if any(w in low for w in quota_words) else "rate_limit"
     if status == "INVALID_ARGUMENT":
