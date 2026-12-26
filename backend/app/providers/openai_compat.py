@@ -122,9 +122,12 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from .base import ChatMessage, HTTPProvider, StreamEvent, Usage, loads
-from .errors import ProviderError, status_kind
+from .errors import ProviderError, is_too_large_for_plan, is_too_long, status_kind
 from .model_info import ModelInfo
 from .sse import SSEEvent
+
+# "insufficient permissions" không phải là hết tiền.
+_OUT_OF_CREDIT = re.compile(r"insufficient[_ ](?:user[_ ])?(?:quota|balance|credit|fund)")
 
 
 def _content(m: ChatMessage, images: bool) -> Any:
@@ -235,12 +238,14 @@ class OpenAICompatProvider(HTTPProvider):
         low = message.lower()
         etype = str(err.get("type") or "")
         code = str(err.get("code") or "")
+        if is_too_long(message, code, etype):
+            return "context_too_long"
+        if is_too_large_for_plan(message):
+            return "too_large_for_plan"
         if status == 401 or "invalid api key" in low or "invalid_api_key" in code or etype == "authentication_error":
             return "auth"
-        if status == 402 or "insufficient" in low or "balance" in low or "credits" in low:
+        if status == 402 or _OUT_OF_CREDIT.search(f"{code} {etype} {low}") or "balance" in low or "credits" in low:
             return "quota"
-        if "context length" in low or "context window" in low or "maximum context" in low:
-            return "context_too_long"
         if status == 429 or "rate limit" in low or code == "rate_limit_exceeded":
             return "rate_limit"
         if status is None:
@@ -328,8 +333,7 @@ class GroqProvider(OpenAICompatProvider):
         return url, headers, body
 
     def error_code(self, err: dict, status: int | None) -> str:
-        low = str(err.get("message") or "").lower()
-        if status == 413 or ("request too large" in low and "tokens per minute" in low):
+        if status == 413:
             # Một request lớn hơn giới hạn token/phút của gói miễn phí: thử lại vô ích.
             return "too_large_for_plan"
         if status == 498:
@@ -734,6 +738,8 @@ def _minimax_code(base_resp: dict) -> str | None:
         return None
     if num == 0:
         return None
+    if is_too_long(str(base_resp.get("status_msg") or "")):
+        return "context_too_long"  # 2013 là mã chung cho mọi tham số sai
     return _MINIMAX_CODES.get(num, "server")
 
 

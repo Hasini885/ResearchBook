@@ -34,6 +34,7 @@ from __future__ import annotations
 import re
 import sqlite3
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 
 from ..config import settings
 from ..i18n import current, fmt_num, tr
@@ -239,13 +240,33 @@ def _search(
     _trim_overlaps(chosen)
     return chosen, True
 
+
+@dataclass
+class _Outcome:
+    """Cách tìm nào đã chạy, cách nào tìm ra đoạn, cách nào bị bỏ qua (tên -> lý do)."""
+
+    ran: set[str] = field(default_factory=set)
+    matched: set[str] = field(default_factory=set)
+    skipped: dict[str, str] = field(default_factory=dict)
+
+
 def _run_retrievers(conn: sqlite3.Connection, query: str, scope: Scope, candidates: int,
-                    retrievers: Sequence[Retriever], extra: Sequence[str] = ()) -> dict[str, list[Hit]]:
+                    retrievers: Sequence[Retriever], extra: Sequence[str] = (),
+                    outcome: _Outcome | None = None) -> dict[str, list[Hit]]:
     """{tên retriever: kết quả}; câu tra cứu thêm (bản dịch) cho thêm các danh sách "fts#2", "semantic#2"..."""
-    results = {r.name: r.search(conn, query, scope, candidates) for r in retrievers}
-    for i, q in enumerate(extra, start=2):
+    outcome = outcome or _Outcome()
+    results: dict[str, list[Hit]] = {}
+    for i, q in enumerate([query, *extra], start=1):
         for r in retrievers:
-            results[f"{r.name}#{i}"] = r.search(conn, q, scope, candidates)
+            hits = r.search(conn, q, scope, candidates)
+            results[r.name if i == 1 else f"{r.name}#{i}"] = hits
+            reason = getattr(r, "skipped", None)
+            if reason:
+                outcome.skipped[r.name] = reason
+            else:
+                outcome.ran.add(r.name)
+            if hits:
+                outcome.matched.add(r.name)
     return results
 
 
@@ -261,9 +282,10 @@ def _fuse(results: dict[str, list[Hit]], *, capped: bool = True) -> list[Hit]:
 
 
 def _fused_hits(conn: sqlite3.Connection, query: str, scope: Scope, candidates: int,
-                retrievers: Sequence[Retriever], extra: Sequence[str] = ()) -> list[Hit]:
+                retrievers: Sequence[Retriever], extra: Sequence[str] = (),
+                outcome: _Outcome | None = None) -> list[Hit]:
     """Chạy từng retriever rồi trộn (xem _fuse); đoạn chứa nguyên văn câu người dùng dán vào lên đầu."""
-    results = _run_retrievers(conn, query, scope, candidates, retrievers, extra)
+    results = _run_retrievers(conn, query, scope, candidates, retrievers, extra, outcome)
     return _verbatim_first(conn, query, results, _fuse(results))
 
 # Người dùng dán nguyên một câu trong tài liệu (cả câu hỏi, hoặc phần trong ngoặc kép) để hỏi về nó. Trộn RRF chia
@@ -463,6 +485,8 @@ def retrieve(
     scope, total_tokens = resolve_scope(conn, notebook_id, source_ids)
     budget = full_budget(context_window)
 
+    outcome = _Outcome()
+
     def result(mode_: str, chunks: list[RetrievedChunk], reason: str) -> RetrievalResult:
         return RetrievalResult(
             mode=mode_,  # type: ignore[arg-type]
@@ -473,7 +497,9 @@ def retrieve(
             used_tokens=sum(c.token_estimate for c in chunks),
             full_budget_tokens=budget,
             reason=reason,
-            retrievers=[] if mode_ == "full" else [r.name for r in retrievers or []] + (["rerank"] if reranked else []),
+            retrievers=[r.name for r in retrievers or [] if r.name in outcome.ran] + (["rerank"] if reranked else []),
+            retrievers_matched=[r.name for r in retrievers or [] if r.name in outcome.matched],
+            retrievers_skipped={name: why for name, why in outcome.skipped.items() if name not in outcome.ran},
         )
 
     reranked = False
@@ -522,7 +548,8 @@ def retrieve(
         if target:
             break
     if target:
-        results = _run_retrievers(conn, query, scope, max(top_k * 3, FOCUS_CANDIDATES), retrievers, extra)
+        results = _run_retrievers(conn, query, scope, max(top_k * 3, FOCUS_CANDIDATES), retrievers, extra,
+                                  outcome)
         hits = _fuse(results)
         # Xếp hạng các chương của phần được đọc trọn: dùng TOÀN BỘ kết quả (không giới hạn phần ý nghĩa).
         relevance = {h.chunk_id: h.score for h in _fuse(results, capped=False)}
@@ -546,7 +573,7 @@ def retrieve(
                     tr("Đọc trọn {names} ({n} đoạn, ~{tokens} token).", **kw))
             return result("search", merged, f"{reason_prefix}{text}{ranked_note()}")
 
-    hits = rerank(_fused_hits(conn, query, scope, top_k * 3, retrievers, extra)) if query else None
+    hits = rerank(_fused_hits(conn, query, scope, top_k * 3, retrievers, extra, outcome)) if query else None
     chunks, matched = _search(conn, query, scope, top_k, max_tokens, retrievers, neighbors, hits=hits)
     if matched:
         reason = reason_prefix + tr("Lấy {n} đoạn liên quan nhất.", n=len(chunks)) + ranked_note()

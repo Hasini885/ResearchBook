@@ -478,6 +478,7 @@ class RetrievedChunkOut(BaseModel):
     char_end: int
     page: int | None
     page_end: int | None
+    page_label: str | None
     heading: str | None
     token_estimate: int
     score: float
@@ -533,6 +534,8 @@ class RetrieveResponse(BaseModel):
     used_tokens: int
     full_budget_tokens: int
     retrievers: list[str]
+    retrievers_matched: list[str]
+    retrievers_skipped: dict[str, str]
     chunks: list[RetrievedChunkOut]
 
 
@@ -692,6 +695,7 @@ class IndexStatus(BaseModel):
     downloaded: int = 0              # byte đã tải (model chạy trên máy)
     download_total: int = 0
     message: str | None = None
+    notice: str | None = None        # loại message: fallback (đang dùng bộ khác thay) | retry (đang chờ để thử lại)
     embedding: str | None = None     # bộ đọc hiểu sổ tay đang dùng: "local" | "<hãng>:<model>"
     search_label: str | None = None  # bộ đang TẠM dùng để tìm (bộ đang chọn chưa đọc xong)
 

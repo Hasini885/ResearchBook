@@ -12,6 +12,7 @@ import pytest
 
 from app.config import ENV_FILE
 from app.main import app
+from app.providers import base as base_mod
 from app.providers.custom import KIND_LABELS, key_env_for, normalize_base_url
 from app.providers.registry import ModelRegistry, build_providers, get_registry
 from app.routers import settings as settings_router
@@ -115,6 +116,50 @@ def test_test_connection_before_saving(client, reg):
     assert client.post(url, json={"kind": "openai", "base_url": "ftp://x", "api_key": GOOD_KEY}).status_code == 422
     assert client.post(url, json={"kind": "gemini", "base_url": "https://x.io", "api_key": GOOD_KEY}).status_code == 422
     assert ai_config.load_providers() == []  # kiểm tra không lưu gì
+
+
+@pytest.mark.parametrize("kind", ["openai", "anthropic"])
+@pytest.mark.parametrize("answer, expected, requests", [
+    (httpx.Response(200, html="<!doctype html>\n<html>\n<p>Welcome</p>\n</html>"), "/v1", 1),
+    (httpx.Response(200, json={"status": "running"}), "/v1", 1),
+    (httpx.Response(301, headers={"location": "https://gw.example.com/v1/"}), "https", 1),
+    (httpx.Response(200, json={"error": {"message": f"This key has no access to this model ({GOOD_KEY})"}}),
+     'báo lỗi: "This key has no access to this model (***)"', 1),
+    (httpx.Response(200, content=b'{\n  "error": {\n    "message": "Bad\\n thing"\n  }\n}'), 'báo lỗi: "Bad thing"', 1),
+    (httpx.Response(200, json={"error": {"code": 401, "type": "authentication_error", "message": "nope"}}), "không hợp lệ", 1),
+    (httpx.Response(200, content=b""), "bị ngắt giữa chừng", 3),
+    (httpx.Response(200, content=b": ping\n\n"), "bị ngắt giữa chừng", 3),
+])
+def test_connection_test_explains_answers_that_are_not_a_stream(client, reg, monkeypatch, kind, answer, expected, requests):
+    """Sai địa chỉ cổng (thiếu /v1, http thay https) hoặc lỗi kèm HTTP 200: báo đúng việc, không gửi lại vô ích."""
+    async def no_wait(_):
+        pass
+
+    monkeypatch.setattr(base_mod.asyncio, "sleep", no_wait)
+    posts = []
+
+    def gateway(req):
+        if req.method == "GET":
+            return httpx.Response(404)
+        posts.append(req)
+        return httpx.Response(answer.status_code, headers=answer.headers, content=answer.content)
+
+    settings_router._TEST_TRANSPORT["value"] = httpx.MockTransport(gateway)
+    r = client.post("/api/settings/ai/custom/test", json={
+        "kind": kind, "base_url": "http://gw.example.com", "api_key": GOOD_KEY, "test_model": "gpt-4o"}).json()
+    assert r["ok"] is False and expected in r["message"], r["message"]
+    assert GOOD_KEY not in r["message"]
+    assert len(posts) == requests
+
+
+def test_text_before_the_stream_is_still_ignored(client, reg):
+    """Cổng in vài dòng lạ rồi mới trả luồng SSE: vẫn đọc được như trước."""
+    body = b"Notice: proxy\n" + _sse([{"choices": [{"delta": {"content": "OK"}, "finish_reason": "stop"}]}, "[DONE]"])
+    settings_router._TEST_TRANSPORT["value"] = httpx.MockTransport(
+        lambda req: httpx.Response(404) if req.method == "GET" else httpx.Response(200, content=body))
+    r = client.post("/api/settings/ai/custom/test", json={
+        "kind": "openai", "base_url": "https://gw.example.com/v1", "api_key": GOOD_KEY, "test_model": "gpt-4o"}).json()
+    assert r["ok"], r["message"]
 
 
 def test_create_openai_compatible_provider(client, reg):

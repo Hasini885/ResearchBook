@@ -72,6 +72,10 @@ MESSAGES: dict[str, str] = {
     "interrupted": N_(
         "Kết nối tới {provider} bị ngắt giữa chừng nên câu trả lời chưa đầy đủ. Hãy thử lại."
     ),
+    "not_api": N_(
+        "{provider} không trả lời như một API (nhận được trang web, chuyển hướng hoặc dữ liệu lạ). Nếu bạn tự "
+        "nhập địa chỉ, hãy kiểm tra lại: nhiều cổng cần \"/v1\" ở cuối và \"https\" ở đầu."
+    ),
     "model_not_found": N_(
         "Model \"{model}\" không tồn tại hoặc tài khoản {provider} của bạn chưa được dùng model "
         "này. Hãy chọn model khác trong Cài đặt → AI & API key."
@@ -150,6 +154,45 @@ def status_kind(status: int | None) -> str:
     if status in (400, 422):
         return "bad_request"
     return "unknown"
+
+
+# Mỗi hãng / máy chủ báo "nội dung quá dài" một kiểu, thường không kèm mã lỗi riêng.
+_TOO_LONG = (
+    "context length",                       # OpenAI, vLLM, Ollama, LM Studio, Mistral, Fireworks
+    "context window",                       # OpenAI Responses, MiniMax, Cloudflare
+    "maximum context",
+    "available context size",               # llama.cpp
+    "context size has been exceeded",       # llama.cpp
+    "when context the overflows",           # LM Studio (nguyên văn)
+    "maximum model length",                 # vLLM
+    "`inputs` tokens + `max_new_tokens`",   # TGI, Together
+    "`inputs` must have less than",         # TGI
+    "exceeds the maximum allowed length",   # SGLang
+    "exceeded model token limit",           # Kimi
+    "range of input length",                # Qwen
+    "exceeds maximum input length",         # DeepInfra
+    "prompt exceeds max length",            # Z.ai
+    "tokens in request more than max",      # Z.ai
+    "reduce the length of the messages",    # Cerebras, Groq
+    "maximum prompt length",                # xAI
+    "prompt is too long",                   # Anthropic
+    "exceed context limit",                 # Anthropic
+    "input is too long",                    # Bedrock
+    "exceeds the maximum number of tokens",  # Gemini
+)
+_TOO_LONG_CODES = ("context_length_exceeded", "exceed_context_size_error", "model_max_prompt_tokens_exceeded")
+
+
+def is_too_long(message: str, *codes: object) -> bool:
+    """Nội dung gửi đi vượt quá context của model (theo mã lỗi hoặc lời báo lỗi của nhà cung cấp)."""
+    low = message.lower()
+    return any(c in _TOO_LONG_CODES for c in codes) or any(p in low for p in _TOO_LONG)
+
+
+def is_too_large_for_plan(message: str) -> bool:
+    """MỘT request đã lớn hơn giới hạn token/phút của gói (OpenAI, Groq): đợi rồi thử lại vô ích."""
+    low = message.lower()
+    return "request too large" in low and "tokens per min" in low
 
 
 # Dạng key phổ biến: OpenAI/Anthropic/DeepSeek "sk-...", Google "AIza...", Groq "gsk_...",

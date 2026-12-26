@@ -3,10 +3,12 @@ mở rộng bằng retriever khác (giả lập embedding)."""
 
 from __future__ import annotations
 
+import io
 import sqlite3
 
 import pytest
 from conftest import FIXTURES, wait_for_source
+from pypdf import PdfWriter
 
 from app.db import connect, new_id, now_iso
 from app.retrieval import Hit, RetrievedChunk, Scope, retrieve
@@ -379,6 +381,46 @@ def test_pluggable_retriever_is_fused(db, nb):
     assert set(r.chunks[0].scores) >= {"fts", "embedding"}
 
 
+def test_result_names_the_retrievers_that_worked(client, db, nb, monkeypatch, caplog):
+    """Tìm theo ý nghĩa hỏng giữa chừng: kết quả chỉ ghi cách tìm thật sự đã chạy, kèm lý do bỏ qua cách kia."""
+    from app.retrieval import service
+    from app.retrieval.embedding import Embedder, EmbeddingError, EmbeddingRetriever, embed_pending
+    from app.retrieval.lexical import LexicalRetriever
+
+    nid, _ = nb
+    broken: set[str] = set()
+
+    def embed(self, texts, *, query, titles=None, client=None):
+        if broken.intersection(texts):
+            raise EmbeddingError("Hãng đang lỗi máy chủ (HTTP 500).", 500)
+        return [[1.0, 0.0] for _ in texts], len(texts)
+
+    monkeypatch.setattr(Embedder, "embed", embed)
+    emb = Embedder("gemini", "gemini-embedding-2", "k", "http://x")
+    retrievers = [LexicalRetriever(), EmbeddingRetriever(emb)]
+    monkeypatch.setattr(service, "default_retrievers", lambda *a: retrievers)
+
+    def ask(query="gỗ", **kw):
+        r = search(db, nid, query, retrievers=retrievers, **kw)
+        return r.retrievers, r.retrievers_matched, r.retrievers_skipped
+
+    assert ask() == (["fts"], ["fts"], {"semantic": "not_indexed"})
+    embed_pending(nid, emb)
+    assert ask() == (["fts", "semantic"], ["fts", "semantic"], {})
+    assert ask("xyzxyz") == (["fts", "semantic"], ["semantic"], {})
+
+    broken.add("gỗ")
+    assert ask() == (["fts"], ["fts"], {"semantic": "model_error"})
+    assert "gỗ" not in caplog.text
+    api = client.post(f"/api/notebooks/{nid}/retrieve", json={"query": "gỗ", "mode": "search"}).json()
+    assert (api["retrievers"], api["retrievers_skipped"]) == (["fts"], {"semantic": "model_error"})
+    # Câu gốc hỏng nhưng bản dịch chạy được: tìm theo ý nghĩa vẫn được dùng.
+    assert ask(extra_queries=["wood"]) == (["fts", "semantic"], ["fts", "semantic"], {})
+
+    monkeypatch.setattr(EmbeddingRetriever, "_over_budget", lambda self, conn: True)
+    assert ask() == (["fts"], ["fts"], {"semantic": "budget"})
+
+
 def test_retriever_out_of_scope_hits_are_dropped(db, client, nb):
     nid, ids = nb
     client.patch(f"/api/sources/{ids['dbp']}", json={"enabled": False})
@@ -420,6 +462,28 @@ def test_pdf_pages_in_results_and_api(client, db):
 
 
 # ------------------------------------------------------------------ ngữ cảnh "rộng" + bản đồ nguồn
+
+def test_retrieve_api_uses_the_pdfs_own_page_numbers(client):
+    # Đánh số như sách in: trang đầu là "iv" (lời nói đầu), sau đó 12, 13...
+    writer = PdfWriter(clone_from=FIXTURES / "sample.pdf")
+    writer.set_page_label(0, 0, style="/r", start=4)
+    writer.set_page_label(1, len(writer.pages) - 1, style="/D", start=12)
+    pdf = io.BytesIO()
+    writer.write(pdf)
+    nid = client.post("/api/notebooks", json={"title": "PDF có số trang riêng"}).json()["id"]
+    try:
+        r = client.post(f"/api/notebooks/{nid}/sources/upload",
+                        files=[("files", ("sach.pdf", pdf.getvalue(), "application/pdf"))])
+        sid = r.json()["created"][0]["id"]
+        assert wait_for_source(client, sid)["status"] == "ready"
+        chunks = client.post(f"/api/notebooks/{nid}/retrieve", json={"query": "trang", "mode": "full"}).json()["chunks"]
+        assert chunks and chunks[0]["page"] == 1
+        assert chunks[0]["page_label"].startswith("iv")
+        for c in chunks:
+            assert c["page_label"] == client.get(f"/api/chunks/{c['chunk_id']}").json()["page_label"]
+    finally:
+        client.delete(f"/api/notebooks/{nid}")
+
 
 def _novel(chapters: int, paras: int = 6) -> str:
     """Truyện giả: nhiều chương (tiêu đề markdown), chương nào cũng nhắc "ngoại truyện"."""

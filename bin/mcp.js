@@ -271,6 +271,14 @@ const caseless = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(
 const accentless = (s) =>
   caseless(s).normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
+const UNSPACED = ["Han", "Hiragana", "Katakana", "Thai", "Lao", "Khmer", "Myanmar", "Hangul"].map((s) => `\\p{scx=${s}}`).join("");
+
+/** Tìm `want` từ đầu một từ: "AI" không khớp "tai chinh". Chữ viết liền (Trung, Nhật, Thái...) và chữ Hàn (hay ghép từ) thì khớp ở mọi chỗ. */
+function atWordStart(want) {
+  const text = want.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
+  return new RegExp(`(?:(?<![\\p{L}\\p{N}\\p{M}])|(?<=[${UNSPACED}])|(?=[${UNSPACED}]))${text}`, "u");
+}
+
 function matchTitle(list, key, titleOf) {
   const byId = list.filter((x) => x.id === key);
   if (byId.length) return byId;
@@ -278,7 +286,8 @@ function matchTitle(list, key, titleOf) {
     const want = fold(key);
     if (!want) continue;
     const titles = list.map((x) => fold(titleOf(x)));
-    for (const test of [(t) => t === want, (t) => t.startsWith(want), (t) => t.includes(want)]) {
+    const inTitle = atWordStart(want);
+    for (const test of [(t) => t === want, (t) => t.startsWith(want), (t) => inTitle.test(t)]) {
       const hits = list.filter((_, i) => test(titles[i]));
       if (hits.length) return hits;
     }
@@ -287,10 +296,12 @@ function matchTitle(list, key, titleOf) {
 }
 
 function nearMisses(list, key, titleOf, limit = 3) {
-  const words = new Set(accentless(key).split(" ").filter((w) => w.length > 1));
+  const want = accentless(key);
+  const words = new Set(want.split(" ").filter((w) => w.length > 1));
   if (!words.size) return [];
+  const score = (title) => title.split(" ").filter((w) => words.has(w)).length + (title.includes(want) ? 1 : 0);
   return list
-    .map((x) => ({ x, score: accentless(titleOf(x)).split(" ").filter((w) => words.has(w)).length }))
+    .map((x) => ({ x, score: score(accentless(titleOf(x))) }))
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
@@ -386,13 +397,20 @@ function compactSource(s) {
   return out;
 }
 
+// Lý do trong retrievers_skipped của /retrieve.
+const SKIP_REASONS = {
+  budget: "đã chạm hạn mức chi tiêu",
+  model_error: "mô hình đọc hiểu gặp lỗi",
+  model_not_ready: "mô hình đọc hiểu chưa sẵn sàng",
+  not_indexed: "nguồn chưa được đọc hiểu",
+};
+
 function compactChunk(c, notebook) {
   const out = {
     chunk_id: c.chunk_id,
     source_id: c.source_id,
     source_title: c.source_title,
-    page: c.page,
-    page_end: c.page_end,
+    page: c.page_label || c.page,
     heading: c.heading,
     score: Math.round(c.score * 10000) / 10000,
     content: c.content.trim(),
@@ -520,7 +538,7 @@ const WAIT_ARG = {
 
 const NOTEBOOK_ARG = {
   type: "string",
-  description: "Notebook id, or its title (exact or a unique part of it).",
+  description: "Notebook id, or its title (exact, or a unique part of it that starts at a word).",
 };
 
 const BACKGROUND_ARG = {
@@ -550,6 +568,16 @@ function citationLines(citations, withNotebook) {
     lines.push(`[${c.n}] ${where} (chunk_id ${c.chunk_id})`);
   }
   return lines;
+}
+
+function citationData(citations) {
+  return citations.map((c) => ({
+    n: c.n,
+    chunk_id: c.chunk_id,
+    source_id: c.source_id,
+    source_title: c.source_title,
+    page: c.page_label || c.page,
+  }));
 }
 
 async function collectAnswer(ctx, events) {
@@ -677,7 +705,7 @@ const TOOLS = [
         source_ids: {
           type: "array",
           items: { type: "string" },
-          description: "Only search these sources (requires notebook).",
+          description: "Only search these sources (requires notebook). Sources that are turned off are never searched.",
         },
       },
       required: ["query"],
@@ -692,17 +720,24 @@ const TOOLS = [
         const body = { query: q, mode: "search", top_k: n, local_only: true };
         if (Array.isArray(source_ids) && source_ids.length) body.source_ids = source_ids;
         const r = await api(ctx, "POST", `/api/notebooks/${enc(nb.id)}/retrieve`, { json: body });
-        return { retrievers: r.retrievers, chunks: r.chunks.map((c) => compactChunk(c, nb)) };
+        return { retrievers: r.retrievers, skipped: r.retrievers_skipped || {}, chunks: r.chunks.map((c) => compactChunk(c, nb)) };
       };
       let chunks;
       let label;
+      let off = [];
       let retrievers = [];
+      let skipped = {};
       let failedNotebooks = [];
       if (notebook) {
         const nb = await resolveNotebook(ctx, notebook);
+        if (Array.isArray(source_ids) && source_ids.length) {
+          const all = await api(ctx, "GET", `/api/notebooks/${enc(nb.id)}/sources`);
+          off = all.filter((s) => !s.enabled && source_ids.includes(s.id)).map(({ id, title }) => ({ id, title }));
+        }
         const r = await searchOne(nb, k);
         chunks = r.chunks;
         retrievers = r.retrievers;
+        skipped = r.skipped;
         label = `Notebook "${nb.title}"`;
       } else {
         const all = (await notebooks(ctx, true)).filter((n) => !n.locked && n.source_count > 0);
@@ -724,21 +759,36 @@ const TOOLS = [
         ranked.sort((a, b) => a.rank - b.rank || b.c.score - a.c.score);
         chunks = ranked.slice(0, k).map((x) => x.c);
         retrievers = [...new Set(succeeded.flatMap((r) => r.retrievers))];
+        skipped = Object.assign({}, ...succeeded.map((r) => r.skipped));
         label = `${all.length} notebook`;
       }
       const data = { query: q, retrievers, chunks };
+      if (Object.keys(skipped).length) data.retrievers_skipped = skipped;
+      const how = [
+        `tìm bằng: ${retrievers.join(", ") || "không cách nào"}`,
+        ...Object.entries(skipped).map(([name, reason]) =>
+          `${notebook ? "" : "có notebook "}bỏ qua ${name}: ${SKIP_REASONS[reason] || reason}`),
+      ].join("; ");
       if (failedNotebooks.length) data.failed_notebooks = failedNotebooks;
       const failNote = failedNotebooks.length
         ? `\n\nLưu ý: Không tìm được trong ${failedNotebooks.length} notebook: ${failedNotebooks.map((f) => `"${f.title}"`).join(", ")}.`
         : "";
-      if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label}.${failNote}`, data };
+      let offNote = "";
+      if (off.length) {
+        data.disabled_sources = off;
+        offNote = `Nguồn đang tắt nên không được tìm: ${off.map((s) => `"${s.title}" (${s.id})`).join(", ")}. `
+          + "Hỏi người dùng có muốn bật lại không (ô chọn ở cột Nguồn, hoặc update_source với enabled=true).";
+        if (off.length === new Set(source_ids).size) return { text: `${label}: chưa tìm gì cả. ${offNote}`, data };
+        offNote = `\n\nLưu ý: ${offNote}`;
+      }
+      if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label} (${how}).${offNote}${failNote}`, data };
       const parts = chunks.map((c, i) => {
-        const where = [c.source_title, pageText(c.page, c.page_end), c.heading].filter(Boolean).join(" · ");
+        const where = [c.source_title, pageText(null, null, c.page), c.heading].filter(Boolean).join(" · ");
         const nbPart = notebook ? "" : `notebook "${c.notebook_title}", `;
         return `[${i + 1}] ${where}\n(${nbPart}source_id ${c.source_id}, chunk_id ${c.chunk_id})\n${c.content}`;
       });
       return {
-        text: `${label} - ${chunks.length} đoạn (tìm bằng: ${retrievers.join(", ")}):\n\n${parts.join("\n\n---\n\n")}${failNote}`,
+        text: `${label} - ${chunks.length} đoạn (${how}):\n\n${parts.join("\n\n---\n\n")}${offNote}${failNote}`,
         data,
       };
     },
@@ -850,19 +900,14 @@ const TOOLS = [
         text: lines.join("\n"),
         data: {
           answer: r.answer,
-          citations: r.citations.map((c) => ({
-            n: c.n,
-            chunk_id: c.chunk_id,
-            source_id: c.source_id,
-            source_title: c.source_title,
-            page: c.page_label || c.page,
-          })),
+          citations: citationData(r.citations),
           suggestions: r.suggestions || [],
           model: r.modelLabel,
           cost_usd: r.cost,
           message_id: r.messageId,
           session_id: r.sessionId,
           notebook_id: nb.id,
+          notebook_title: nb.title,
           error: r.error,
         },
       };
@@ -995,9 +1040,19 @@ const TOOLS = [
       const cost = usage && typeof usage.cost_usd === "number" ? usage.cost_usd : null;
       const content = note.content || "";
       const shown = content.length > 30000 ? `${content.slice(0, 30000)}\n\n[Đã cắt: đọc đủ bằng read_note]` : content;
+      const citations = note.citations || [];
       return {
-        text: `Đã lưu ghi chú "${note.title || task}" (id ${note.id}) vào "${nb.title}"${cost != null ? ` · chi phí $${cost.toFixed(4)}` : ""}.\n\n${shown}`,
-        data: { status: "created", note_id: note.id, notebook_id: nb.id, title: note.title || null, kind: note.kind || task, cost_usd: cost },
+        text: `Đã lưu ghi chú "${note.title || task}" (id ${note.id}) vào "${nb.title}"${cost != null ? ` · chi phí $${cost.toFixed(4)}` : ""}.\n\n${[shown, ...citationLines(citations, false)].join("\n")}`,
+        data: {
+          status: "created",
+          note_id: note.id,
+          notebook_id: nb.id,
+          notebook_title: nb.title,
+          title: note.title || null,
+          kind: note.kind || task,
+          citations: citationData(citations),
+          cost_usd: cost,
+        },
       };
     },
   },
@@ -1046,7 +1101,7 @@ const TOOLS = [
   {
     name: "read_note",
     title: "Read a note",
-    description: "Read the full Markdown content of a note.",
+    description: "Read the full Markdown content of a note, with the sources behind its numbered citations (open a passage with get_chunk).",
     inputSchema: {
       type: "object",
       properties: { note_id: { type: "string" } },
@@ -1056,7 +1111,19 @@ const TOOLS = [
     annotations: READ,
     async run({ note_id }, ctx) {
       const n = await api(ctx, "GET", `/api/notes/${enc(note_id)}`);
-      return `# ${n.title}\n(kind: ${n.kind}, cập nhật ${n.updated_at})\n\n${n.content}`;
+      const citations = n.citations || [];
+      return {
+        text: [`# ${n.title}\n(kind: ${n.kind}, cập nhật ${n.updated_at})\n\n${n.content}`, ...citationLines(citations, false)].join("\n"),
+        data: {
+          note_id: n.id,
+          notebook_id: n.notebook_id,
+          kind: n.kind,
+          title: n.title,
+          updated_at: n.updated_at,
+          content: n.content,  // có ứng dụng chỉ đưa phần dữ liệu này cho AI (#163)
+          citations: citationData(citations),
+        },
+      };
     },
   },
   {
@@ -1083,7 +1150,7 @@ const TOOLS = [
       });
       return {
         text: `Đã lưu ghi chú "${n.title}" (id ${n.id}) vào notebook "${nb.title}".`,
-        data: { status: "created", note_id: n.id, notebook_id: nb.id },
+        data: { status: "created", note_id: n.id, notebook_id: nb.id, notebook_title: nb.title },
       };
     },
   },
@@ -1144,7 +1211,7 @@ const TOOLS = [
       const list = wait_seconds > 0 ? await waitSources(ctx, created.map((s) => s.id), wait_seconds) : created;
       return {
         text: [sourceLines(list, nb.title), ...rejected].join("\n"),
-        data: { status: "added", notebook_id: nb.id, sources: list.map(compactSource), rejected: r.rejected || [] },
+        data: { status: "added", notebook_id: nb.id, notebook_title: nb.title, sources: list.map(compactSource), rejected: r.rejected || [] },
       };
     },
   },
@@ -1164,7 +1231,7 @@ const TOOLS = [
       const nb = await resolveNotebook(ctx, notebook);
       const s = await api(ctx, "POST", `/api/notebooks/${enc(nb.id)}/sources/url`, { json: { url } });
       const list = wait_seconds > 0 ? await waitSources(ctx, [s.id], wait_seconds) : [s];
-      return { text: sourceLines(list, nb.title), data: { status: "added", notebook_id: nb.id, sources: list.map(compactSource) } };
+      return { text: sourceLines(list, nb.title), data: { status: "added", notebook_id: nb.id, notebook_title: nb.title, sources: list.map(compactSource) } };
     },
   },
   {
@@ -1190,7 +1257,7 @@ const TOOLS = [
       if (title) body.title = String(title).slice(0, 200);
       const s = await api(ctx, "POST", `/api/notebooks/${enc(nb.id)}/sources/text`, { json: body });
       const list = wait_seconds > 0 ? await waitSources(ctx, [s.id], wait_seconds) : [s];
-      return { text: sourceLines(list, nb.title), data: { status: "added", notebook_id: nb.id, sources: list.map(compactSource) } };
+      return { text: sourceLines(list, nb.title), data: { status: "added", notebook_id: nb.id, notebook_title: nb.title, sources: list.map(compactSource) } };
     },
   },
   {
@@ -1270,7 +1337,7 @@ const TOOLS = [
     name: "update_source",
     title: "Rename a source or turn it on/off",
     description:
-      "Rename a source, or turn it off/on. Turned-off sources stay in the notebook but ResearchBook's chat and Studio ignore them (search_notebook can still find them with source_ids).",
+      "Rename a source, or turn it off/on. Turned-off sources stay in the notebook but chat, search and Studio leave them out (only create_studio_note can still use one, when source_ids names it).",
     inputSchema: {
       type: "object",
       properties: {
@@ -1292,7 +1359,7 @@ const TOOLS = [
       const s = await api(ctx, "PATCH", `/api/sources/${enc(source_id)}`, { json: body });
       return {
         text: `Đã cập nhật nguồn "${s.title}" (id ${s.id}, ${s.enabled ? "đang bật" : "đang tắt"}) trong "${notebook.title}".`,
-        data: { status: "updated", notebook_id: notebook.id, source: compactSource(s) },
+        data: { status: "updated", notebook_id: notebook.id, notebook_title: notebook.title, source: compactSource(s) },
       };
     },
   },
@@ -1324,7 +1391,7 @@ const TOOLS = [
       const n = await api(ctx, "PATCH", `/api/notes/${enc(note_id)}`, { json: body });
       return {
         text: `Đã cập nhật ghi chú "${n.title}" (id ${n.id}) trong "${notebook.title}".`,
-        data: { status: "updated", note_id: n.id, notebook_id: notebook.id },
+        data: { status: "updated", note_id: n.id, notebook_id: notebook.id, notebook_title: notebook.title },
       };
     },
   },
@@ -1347,11 +1414,11 @@ const TOOLS = [
         return previewResult("ghi chú", note, [
           `notebook: "${notebook.title}"`,
           `loại: ${note.kind}, ${note.content.length} ký tự, cập nhật ${note.updated_at}`,
-        ], { note_id: note.id, notebook_id: notebook.id, title: note.title });
+        ], { note_id: note.id, notebook_id: notebook.id, notebook_title: notebook.title, title: note.title });
       }
       requireIdForDelete(note_id, note.id, "ghi chú");
       await api(ctx, "DELETE", `/api/notes/${enc(note.id)}`);
-      return { text: `Đã xoá ghi chú "${note.title}".`, data: { status: "deleted", note_id: note.id, notebook_id: notebook.id } };
+      return { text: `Đã xoá ghi chú "${note.title}".`, data: { status: "deleted", note_id: note.id, notebook_id: notebook.id, notebook_title: notebook.title } };
     },
   },
   {
@@ -1374,13 +1441,17 @@ const TOOLS = [
         return previewResult("nguồn", source, [`notebook: "${notebook.title}"`, `loại: ${source.type}, ${size}`], {
           source_id: source.id,
           notebook_id: notebook.id,
+          notebook_title: notebook.title,
           title: source.title,
         });
       }
       requireIdForDelete(source_id, source.id, "nguồn");
       await api(ctx, "DELETE", `/api/sources/${enc(source.id)}`);
       nbCache = { at: 0, list: null };
-      return { text: `Đã xoá nguồn "${source.title}" khỏi "${notebook.title}".`, data: { status: "deleted", source_id: source.id, notebook_id: notebook.id } };
+      return {
+        text: `Đã xoá nguồn "${source.title}" khỏi "${notebook.title}".`,
+        data: { status: "deleted", source_id: source.id, notebook_id: notebook.id, notebook_title: notebook.title },
+      };
     },
   },
   {
@@ -1411,7 +1482,7 @@ const TOOLS = [
       requireIdForDelete(String(notebook).trim(), nb.id, "notebook");
       await api(ctx, "DELETE", `/api/notebooks/${enc(nb.id)}`);
       nbCache = { at: 0, list: null };
-      return { text: `Đã xoá notebook "${nb.title}".`, data: { status: "deleted", notebook_id: nb.id } };
+      return { text: `Đã xoá notebook "${nb.title}".`, data: { status: "deleted", notebook_id: nb.id, title: nb.title } };
     },
   },
   {
