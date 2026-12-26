@@ -35,6 +35,11 @@ const NOTE_CITATIONS = [
   { n: 2, chunk_id: 9, source_id: "s2", source_title: "Ghi chép", page: null, page_end: null, page_label: null, quote: "y" },
 ];
 
+/** Đoạn của một PDF có số trang riêng: trang 1 đến 3 của tệp là "iv", "12" và "13". */
+const LABELLED_CHUNK = {
+  chunk_id: 7, source_id: "s1", source_title: "Sách", page: 1, page_end: 3, page_label: "iv–13", heading: null, content: "Nội dung", score: 0.5,
+};
+
 function fakeBackend() {
   const srv = http.createServer((req, res) => {
     let body = Buffer.alloc(0);
@@ -55,6 +60,7 @@ function fakeBackend() {
         if (u === "/api/notebooks/nb2") return send(200, { ...NOTEBOOKS[1], ...JSON.parse(body.toString("utf8")) });
         if (u === "/api/notes/n1") return send(200, { id: "n1", notebook_id: "nb1", title: "Ghi chú", content: "x" });
       }
+      if (u === "/api/chunks/7") return send(200, { ...LABELLED_CHUNK, id: 7 });
       if (u === "/api/health") return send(200, { status: "ok", version: "test", schema_version: 99 });
       if (u === "/api/budget") return send(200, { blocked: false });
       if (u === "/api/notebooks") return send(200, NOTEBOOKS);
@@ -97,7 +103,7 @@ function fakeBackend() {
       }
       if (u === "/api/notebooks/nb1/retrieve") {
         seen.retrieve.push(JSON.parse(body.toString("utf8")));
-        return send(200, { retrievers: ["fts"], chunks: [] });
+        return send(200, { retrievers: ["fts"], chunks: seen.retrieve.at(-1).query === "so trang" ? [LABELLED_CHUNK] : [] });
       }
       if (u === "/api/notebooks/nb1/sources/upload") {
         seen.uploads += 1;
@@ -295,6 +301,16 @@ async function main() {
       assert.deepStrictEqual(notes[1].result.structuredContent.citations, []);
       assert.match(text(r13[3]), /\[1\] Lịch sử cà phê, tr\. iv–v \(chunk_id 7\)/);
       assert.deepStrictEqual(r13[3].result.structuredContent.citations, cites.slice(0, 1));
+    });
+
+    const pages = await mcp(env, [
+      call("search_notebook", { query: "so trang", notebook: "nb1" }),
+      call("search_notebook", { query: "so trang" }),
+      call("get_chunk", { chunk_id: 7 }),
+    ]);
+    check("194 search_notebook và get_chunk ghi cùng một số trang", () => {
+      for (const r of pages) assert.match(text(r), /tr\. iv–13/);
+      for (const r of pages.slice(0, 2)) assert.strictEqual(r.result.structuredContent.chunks[0].page, "iv–13");
     });
 
     const r6 = await mcp(env, [

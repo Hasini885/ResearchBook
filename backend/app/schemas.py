@@ -478,6 +478,7 @@ class RetrievedChunkOut(BaseModel):
     char_end: int
     page: int | None
     page_end: int | None
+    page_label: str | None
     heading: str | None
     token_estimate: int
     score: float

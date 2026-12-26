@@ -391,8 +391,7 @@ function compactChunk(c, notebook) {
     chunk_id: c.chunk_id,
     source_id: c.source_id,
     source_title: c.source_title,
-    page: c.page,
-    page_end: c.page_end,
+    page: c.page_label || c.page,
     heading: c.heading,
     score: Math.round(c.score * 10000) / 10000,
     content: c.content.trim(),
@@ -756,7 +755,7 @@ const TOOLS = [
       }
       if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label}.${offNote}${failNote}`, data };
       const parts = chunks.map((c, i) => {
-        const where = [c.source_title, pageText(c.page, c.page_end), c.heading].filter(Boolean).join(" · ");
+        const where = [c.source_title, pageText(null, null, c.page), c.heading].filter(Boolean).join(" · ");
         const nbPart = notebook ? "" : `notebook "${c.notebook_title}", `;
         return `[${i + 1}] ${where}\n(${nbPart}source_id ${c.source_id}, chunk_id ${c.chunk_id})\n${c.content}`;
       });
