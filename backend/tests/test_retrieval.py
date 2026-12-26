@@ -3,10 +3,12 @@ mở rộng bằng retriever khác (giả lập embedding)."""
 
 from __future__ import annotations
 
+import io
 import sqlite3
 
 import pytest
 from conftest import FIXTURES, wait_for_source
+from pypdf import PdfWriter
 
 from app.db import connect, new_id, now_iso
 from app.retrieval import Hit, RetrievedChunk, Scope, retrieve
@@ -420,6 +422,28 @@ def test_pdf_pages_in_results_and_api(client, db):
 
 
 # ------------------------------------------------------------------ ngữ cảnh "rộng" + bản đồ nguồn
+
+def test_retrieve_api_uses_the_pdfs_own_page_numbers(client):
+    # Đánh số như sách in: trang đầu là "iv" (lời nói đầu), sau đó 12, 13...
+    writer = PdfWriter(clone_from=FIXTURES / "sample.pdf")
+    writer.set_page_label(0, 0, style="/r", start=4)
+    writer.set_page_label(1, len(writer.pages) - 1, style="/D", start=12)
+    pdf = io.BytesIO()
+    writer.write(pdf)
+    nid = client.post("/api/notebooks", json={"title": "PDF có số trang riêng"}).json()["id"]
+    try:
+        r = client.post(f"/api/notebooks/{nid}/sources/upload",
+                        files=[("files", ("sach.pdf", pdf.getvalue(), "application/pdf"))])
+        sid = r.json()["created"][0]["id"]
+        assert wait_for_source(client, sid)["status"] == "ready"
+        chunks = client.post(f"/api/notebooks/{nid}/retrieve", json={"query": "trang", "mode": "full"}).json()["chunks"]
+        assert chunks and chunks[0]["page"] == 1
+        assert chunks[0]["page_label"].startswith("iv")
+        for c in chunks:
+            assert c["page_label"] == client.get(f"/api/chunks/{c['chunk_id']}").json()["page_label"]
+    finally:
+        client.delete(f"/api/notebooks/{nid}")
+
 
 def _novel(chapters: int, paras: int = 6) -> str:
     """Truyện giả: nhiều chương (tiêu đề markdown), chương nào cũng nhắc "ngoại truyện"."""
