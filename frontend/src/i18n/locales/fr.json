@@ -165,7 +165,6 @@
  "Chat": "Discussion",
  "Chi phí & sao lưu": "Coûts et sauvegarde",
  "Chi phí & sao lưu||tab": "Coûts",
- "Chi phí theo giờ (rê chuột để xem chi tiết)": "Coût par heure (survolez pour le détail)",
  "Chi phí theo ngày (rê chuột để xem chi tiết)": "Coût par jour (survolez pour le détail)",
  "Chi phí ước tính": "Coûts estimés",
  "Chi phí, dung lượng, sao lưu và vài cách dùng nhanh hơn.": "Coûts, stockage, sauvegardes et quelques astuces pour aller plus vite.",
@@ -1623,5 +1622,11 @@
  "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": {
   "one": "« {title} » et tout son contenu ({n} source, discussions et notes) seront définitivement supprimés, sans possibilité de récupération. Pour en garder une copie, utilisez d'abord « Exporter en .zip ».",
   "other": "« {title} » et tout son contenu ({n} sources, discussions et notes) seront définitivement supprimés, sans possibilité de récupération. Pour en garder une copie, utilisez d'abord « Exporter en .zip »."
- }
+ },
+ "Notebook khác ({n})": "Autres notebooks ({n})",
+ "Tổng chi phí của {n} notebook còn lại": {
+  "one": "Coût total du {n} notebook restant",
+  "other": "Coût total des {n} notebooks restants"
+ },
+ "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Coût par heure (heure du Vietnam, GMT+7 ; survolez pour les détails)"
 }

@@ -141,7 +141,6 @@
  "Chat": "对话",
  "Chi phí & sao lưu": "费用与备份",
  "Chi phí & sao lưu||tab": "费用与备份",
- "Chi phí theo giờ (rê chuột để xem chi tiết)": "按小时统计的费用（鼠标悬停查看详情）",
  "Chi phí theo ngày (rê chuột để xem chi tiết)": "按天统计的费用（鼠标悬停查看详情）",
  "Chi phí ước tính": "预估费用",
  "Chi phí, dung lượng, sao lưu và vài cách dùng nhanh hơn.": "费用、存储、备份，以及一些提高效率的方法。",
@@ -1464,5 +1463,8 @@
  "Ứng dụng AI": "AI 应用",
  "Ứng dụng chỉ nhận kết nối mới khi được mở lại.": "应用重新打开后才会识别新连接。",
  "Ứng dụng khác": "其他应用",
- "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": "“{title}”及其中的全部内容（{n} 个来源、对话和笔记）将被永久删除，无法恢复。如需保留副本，请先“导出 .zip”。"
+ "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": "“{title}”及其中的全部内容（{n} 个来源、对话和笔记）将被永久删除，无法恢复。如需保留副本，请先“导出 .zip”。",
+ "Notebook khác ({n})": "其他笔记本（{n}）",
+ "Tổng chi phí của {n} notebook còn lại": "其余 {n} 个笔记本的总费用",
+ "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "每小时费用（越南时间 GMT+7，悬停查看详情）"
 }

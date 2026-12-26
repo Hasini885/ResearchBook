@@ -672,8 +672,8 @@ export interface UsageSummary {
     unknown?: boolean;
   })[];
   by_kind: (UsageRow & { kind: string })[];
-  /** Notebook còn tồn tại, cuối cùng là MỘT dòng deleted = true: notebook đã xoá / không rõ. */
-  by_notebook: (UsageRow & { notebook_id: string | null; title: string | null; deleted: boolean })[];
+  /** Notebook còn tồn tại (tối đa 20 + một dòng gộp other_count nếu còn thêm), cuối cùng là MỘT dòng deleted = true: notebook đã xoá / không rõ. */
+  by_notebook: (UsageRow & { notebook_id: string | null; title: string | null; deleted: boolean; other_count?: number })[];
 }
 
 export interface BackupInfo {

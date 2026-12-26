@@ -204,6 +204,32 @@ def test_usage_by_notebook_merges_deleted_and_names_models(client, fake_reg, cle
     assert emb["provider_label"].endswith("tìm theo ý nghĩa")
 
 
+def test_usage_by_notebook_summarizes_beyond_20(client, fake_reg, clean_usage):
+    """More than 20 live notebooks keep the top 20 and fold the rest into one other_count row."""
+    ids = [_nb(client, f"NB {i:02d}") for i in range(24)]
+    conn = connect()
+    with conn:
+        for i, nid in enumerate(ids):
+            budget.record(
+                "chat",
+                notebook_id=nid,
+                model_id="fake:fake-1",
+                provider="fake",
+                usage={"input_tokens": 10, "output_tokens": 5, "cost_usd": 0.01 * (i + 1)},
+                conn=conn,
+            )
+    conn.close()
+
+    body = client.get("/api/usage").json()
+    rows = body["by_notebook"]
+    assert len(rows) == 21
+    assert rows[-1]["deleted"] is False
+    assert rows[-1]["other_count"] == 4
+    assert rows[-1]["calls"] == 4
+    assert rows[-1]["cost_usd"] == pytest.approx(0.01 + 0.02 + 0.03 + 0.04)
+    assert sum(r["cost_usd"] for r in rows) == pytest.approx(sum(r["cost_usd"] for r in body["by_day"]))
+
+
 def test_budget_status_math(monkeypatch):
     st = budget.BudgetStatus(today_usd=0.9, month_usd=3, daily_limit=1, monthly_limit=10, action="block")
     assert not st.over and st.ratio() == pytest.approx(0.9) and "90%" in st.message()
