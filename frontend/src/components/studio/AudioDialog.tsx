@@ -5,6 +5,7 @@ import { Lightbulb, Mic, Users } from "lucide-react";
 import { api } from "../../api/client";
 import type { StudioOptions, StudioTaskKey } from "../../api/types";
 import { t } from "../../i18n";
+import { useSettingsFrom } from "../common/SettingsLink";
 import { Spinner } from "../common/Status";
 import { Button, Dialog } from "../common/ui";
 import { Field, INPUT_CLASS } from "../notebook/PasswordInput";
@@ -27,6 +28,7 @@ export function AudioDialog({
   onClose: () => void;
   onRun: (task: StudioTaskKey, label: string, options: StudioOptions) => void;
 }) {
+  const settingsFrom = useSettingsFrom();
   const opts = useQuery({ queryKey: ["studio-audio"], queryFn: api.audioOptions, staleTime: 30_000 });
   const outLang = useStudioLang(notebookId);
   const pick = useSourcePick(notebookId);
@@ -88,7 +90,7 @@ export function AudioDialog({
           {!data.available && (
             <p className="rounded-xl border border-warn-line bg-warn-soft px-3 py-2.5 text-sm text-warn">
               {data.reason}{" "}
-              <Link to="/settings" className="font-medium underline">
+              <Link to="/settings" state={settingsFrom} className="font-medium underline">
                 {t("Mở Cài đặt")}
               </Link>
             </p>

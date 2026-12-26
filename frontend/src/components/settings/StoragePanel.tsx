@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, ChevronDown, HardDrive, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { api } from "../../api/client";
@@ -207,6 +207,7 @@ function Options({ data }: { data: StorageInfo }) {
 // ------------------------------------------------------------------ phân tích
 
 function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteView: boolean; onChanged: () => Promise<void> }) {
+  const location = useLocation();
   const navigate = useNavigate();
   const [busy, setBusy] = useState<string | null>(null);
   const db = data.database;
@@ -390,7 +391,7 @@ function Analysis({ data, remoteView, onChanged }: { data: StorageInfo; remoteVi
                 <button
                   type="button"
                   className="cursor-pointer text-accent-text underline-offset-2 hover:underline"
-                  onClick={() => navigate("/settings?tab=addons", { replace: true })}
+                  onClick={() => navigate("/settings?tab=addons", { replace: true, state: location.state })}
                 >
                   {c}
                 </button>
