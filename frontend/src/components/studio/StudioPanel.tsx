@@ -53,6 +53,7 @@ import { PresentationView } from "./PresentationView";
 import { StudioTaskDialog, type StudioDialogKind } from "./StudioTaskDialog";
 import { TemplatesDialog } from "./TemplatesDialog";
 import { indexNotes, searchNotes } from "./noteSearch";
+import { deleteNoteAndClose } from "./deleteNote";
 import { useStudioRun, type StudioRun } from "./useStudioRun";
 
 /**
@@ -632,8 +633,11 @@ function NoteEditor({
               danger: true,
             });
             if (!ok) return;
-            await api.deleteNote(note.id).catch((e) => toast((e as Error).message, "error"));
-            onDeleted();
+            await deleteNoteAndClose(
+              () => api.deleteNote(note.id),
+              onDeleted,
+              (e) => toast((e as Error).message, "error"),
+            );
           }}
         >
           <Trash2 className="size-4" />
