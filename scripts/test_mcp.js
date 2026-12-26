@@ -108,7 +108,7 @@ function fakeBackend() {
       }
       if (u === "/api/notebooks/nb1/retrieve") {
         seen.retrieve.push(JSON.parse(body.toString("utf8")));
-        return send(200, { retrievers: ["fts"], chunks: seen.retrieve.at(-1).query === "so trang" ? [LABELLED_CHUNK] : [] });
+        return send(200, { retrievers: ["fts"], retrievers_skipped: { semantic: "model_error" }, chunks: seen.retrieve.at(-1).query === "so trang" ? [LABELLED_CHUNK] : [] });
       }
       if (u === "/api/notebooks/nb1/sources/upload") {
         seen.uploads += 1;
@@ -226,6 +226,11 @@ async function main() {
     ]);
     check("06 search_notebook (một notebook) gửi local_only", () => assert.strictEqual(seen.retrieve[0].local_only, true));
     check("06 search_notebook (mọi notebook) gửi local_only", () => assert.ok(seen.retrieve.length >= 2 && seen.retrieve.every((b) => b.local_only === true)));
+    check("133 search_notebook nêu cách tìm bị bỏ qua và lý do", () => {
+      assert.match(text(r[0]), /bỏ qua semantic: mô hình đọc hiểu gặp lỗi/);
+      assert.deepStrictEqual(r[0].result.structuredContent.retrievers_skipped, { semantic: "model_error" });
+      assert.match(text(r[1]), /bỏ qua semantic: mô hình đọc hiểu gặp lỗi/);
+    });
     check("07 từ chối tệp ngoài thư mục được phép", () => assert.match(text(r[2]), /ngoài các thư mục được phép/));
     check("07 từ chối thư mục ẩn (.ssh)", () => assert.match(text(r[3]), /thư mục ẩn/));
     check("07 từ chối đường dẫn ../ thoát ra ngoài", () => assert.match(text(r[4]), /ngoài các thư mục được phép/));

@@ -397,6 +397,14 @@ function compactSource(s) {
   return out;
 }
 
+// Lý do trong retrievers_skipped của /retrieve.
+const SKIP_REASONS = {
+  budget: "đã chạm hạn mức chi tiêu",
+  model_error: "mô hình đọc hiểu gặp lỗi",
+  model_not_ready: "mô hình đọc hiểu chưa sẵn sàng",
+  not_indexed: "nguồn chưa được đọc hiểu",
+};
+
 function compactChunk(c, notebook) {
   const out = {
     chunk_id: c.chunk_id,
@@ -712,12 +720,13 @@ const TOOLS = [
         const body = { query: q, mode: "search", top_k: n, local_only: true };
         if (Array.isArray(source_ids) && source_ids.length) body.source_ids = source_ids;
         const r = await api(ctx, "POST", `/api/notebooks/${enc(nb.id)}/retrieve`, { json: body });
-        return { retrievers: r.retrievers, chunks: r.chunks.map((c) => compactChunk(c, nb)) };
+        return { retrievers: r.retrievers, skipped: r.retrievers_skipped || {}, chunks: r.chunks.map((c) => compactChunk(c, nb)) };
       };
       let chunks;
       let label;
       let off = [];
       let retrievers = [];
+      let skipped = {};
       let failedNotebooks = [];
       if (notebook) {
         const nb = await resolveNotebook(ctx, notebook);
@@ -728,6 +737,7 @@ const TOOLS = [
         const r = await searchOne(nb, k);
         chunks = r.chunks;
         retrievers = r.retrievers;
+        skipped = r.skipped;
         label = `Notebook "${nb.title}"`;
       } else {
         const all = (await notebooks(ctx, true)).filter((n) => !n.locked && n.source_count > 0);
@@ -749,9 +759,16 @@ const TOOLS = [
         ranked.sort((a, b) => a.rank - b.rank || b.c.score - a.c.score);
         chunks = ranked.slice(0, k).map((x) => x.c);
         retrievers = [...new Set(succeeded.flatMap((r) => r.retrievers))];
+        skipped = Object.assign({}, ...succeeded.map((r) => r.skipped));
         label = `${all.length} notebook`;
       }
       const data = { query: q, retrievers, chunks };
+      if (Object.keys(skipped).length) data.retrievers_skipped = skipped;
+      const how = [
+        `tìm bằng: ${retrievers.join(", ") || "không cách nào"}`,
+        ...Object.entries(skipped).map(([name, reason]) =>
+          `${notebook ? "" : "có notebook "}bỏ qua ${name}: ${SKIP_REASONS[reason] || reason}`),
+      ].join("; ");
       if (failedNotebooks.length) data.failed_notebooks = failedNotebooks;
       const failNote = failedNotebooks.length
         ? `\n\nLưu ý: Không tìm được trong ${failedNotebooks.length} notebook: ${failedNotebooks.map((f) => `"${f.title}"`).join(", ")}.`
@@ -764,14 +781,14 @@ const TOOLS = [
         if (off.length === new Set(source_ids).size) return { text: `${label}: chưa tìm gì cả. ${offNote}`, data };
         offNote = `\n\nLưu ý: ${offNote}`;
       }
-      if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label}.${offNote}${failNote}`, data };
+      if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label} (${how}).${offNote}${failNote}`, data };
       const parts = chunks.map((c, i) => {
         const where = [c.source_title, pageText(null, null, c.page), c.heading].filter(Boolean).join(" · ");
         const nbPart = notebook ? "" : `notebook "${c.notebook_title}", `;
         return `[${i + 1}] ${where}\n(${nbPart}source_id ${c.source_id}, chunk_id ${c.chunk_id})\n${c.content}`;
       });
       return {
-        text: `${label} - ${chunks.length} đoạn (tìm bằng: ${retrievers.join(", ")}):\n\n${parts.join("\n\n---\n\n")}${offNote}${failNote}`,
+        text: `${label} - ${chunks.length} đoạn (${how}):\n\n${parts.join("\n\n---\n\n")}${offNote}${failNote}`,
         data,
       };
     },

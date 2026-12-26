@@ -767,9 +767,11 @@ class EmbeddingRetriever:
     def __init__(self, embedder: Embedder | LocalEmbedder):
         self.embedder = embedder
         self.last_tokens = 0
+        self.skipped: str | None = None  # vì sao lần search() vừa rồi không tìm được (xem retrievers_skipped)
 
     def search(self, conn: sqlite3.Connection, query: str, scope: Scope, limit: int) -> list[Hit]:
         self.last_tokens = 0
+        self.skipped = None
         if not query.strip() or not scope.source_ids:
             return []
         marks = ",".join("?" for _ in scope.source_ids)
@@ -779,17 +781,21 @@ class EmbeddingRetriever:
             (self.embedder.key, *scope.source_ids),
         ).fetchall()
         if not rows:
+            self.skipped = "not_indexed"
             return []
         local = isinstance(self.embedder, LocalEmbedder) or self.embedder.provider == ONNX
         if local and not self.embedder.ready():
+            self.skipped = "model_not_ready"
             return []
         if not local and self._over_budget(conn):
             log.info("Đã chạm hạn mức chi tiêu: bỏ qua nhúng câu hỏi qua API, chỉ dùng từ khoá.")
+            self.skipped = "budget"
             return []
         try:
             [qv], self.last_tokens = self.embedder.embed([query], query=True)
         except (EmbeddingError, LocalEmbedError, OnnxError, httpx.HTTPError) as exc:
             log.warning("Không nhúng được câu hỏi, chỉ dùng từ khoá: %s", exc)
+            self.skipped = "model_error"
             return []
         if not local:
             self._record(scope.notebook_id)
