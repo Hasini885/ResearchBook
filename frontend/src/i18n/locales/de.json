@@ -162,7 +162,6 @@
  "Chat": "Chat",
  "Chi phí & sao lưu": "Kosten & Backup",
  "Chi phí & sao lưu||tab": "Kosten & Backup",
- "Chi phí theo giờ (rê chuột để xem chi tiết)": "Kosten pro Stunde (für Details mit der Maus darüberfahren)",
  "Chi phí theo ngày (rê chuột để xem chi tiết)": "Kosten pro Tag (für Details mit der Maus darüberfahren)",
  "Chi phí ước tính": "Geschätzte Kosten",
  "Chi phí, dung lượng, sao lưu và vài cách dùng nhanh hơn.": "Kosten, Speicherplatz, Backups und ein paar Tricks für schnelleres Arbeiten.",
@@ -1618,7 +1617,10 @@
   "one": "„{title}“ und alles darin ({n} Quelle, Chats und Notizen) werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Wenn du eine Kopie behalten willst, nutze vorher „Als .zip exportieren“.",
   "other": "„{title}“ und alles darin ({n} Quellen, Chats und Notizen) werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Wenn du eine Kopie behalten willst, nutze vorher „Als .zip exportieren“."
  },
-  "Notebook khác ({n})": "Weitere Notebooks ({n})",
-  "Tổng chi phí của {n} notebook còn lại": "Gesamtkosten der übrigen {n} Notebooks",
-  "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Stündliche Kosten (Vietnam-Zeit, GMT+7; für Details darüberfahren)"
+ "Notebook khác ({n})": "Weitere Notebooks ({n})",
+ "Tổng chi phí của {n} notebook còn lại": {
+  "one": "Gesamtkosten des übrigen {n} Notebooks",
+  "other": "Gesamtkosten der übrigen {n} Notebooks"
+ },
+ "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Stündliche Kosten (Vietnam-Zeit, GMT+7; für Details darüberfahren)"
 }
