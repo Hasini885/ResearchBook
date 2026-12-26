@@ -245,11 +245,15 @@ def _newest_mtime(paths: list[Path]) -> float:
     return newest
 
 
+# Phải giống danh sách trong backend/app/services/system.py: tệp chỉ có ở đó thì ứng dụng báo có bản mới mãi.
+_FRONTEND_INPUTS = ("src", "public", "index.html", "package.json", "package-lock.json", "vite.config.ts")
+
+
 def frontend_needs_build() -> bool:
     index = FRONTEND / "dist" / "index.html"
     if not index.exists():
         return True
-    inputs = [FRONTEND / n for n in ("src", "public", "index.html", "package.json", "vite.config.ts")]
+    inputs = [FRONTEND / n for n in _FRONTEND_INPUTS]
     inputs += list(FRONTEND.glob("tsconfig*.json"))
     return _newest_mtime(inputs) > index.stat().st_mtime
 
