@@ -1,5 +1,6 @@
 import type { ProviderSettings } from "../api/types";
 import { t } from "../i18n";
+import { type Placement, placeProviders } from "./providerPlacement";
 
 // Phân theo API mà ResearchBook gọi. Perplexity dùng Orchestrator, MAI dùng riêng /mai/v1.
 const multiVendor = new Set(["openrouter", "groq", "commandcode", "perplexity", "cerebras", "nvidia", "together"]);
@@ -20,17 +21,14 @@ export function providerGroups<T>(items: T[], identify: (item: T) => string, isC
   ].filter((group) => group.items.length);
 }
 
-// Chỉ những model có thể chọn trong notebook mới thuộc nhóm đang dùng.
-export function settingsProviderGroups(providers: ProviderSettings[]) {
-  const groups = providerGroups(providers, (p) => p.id, (p) => !!p.custom_kind);
-  const active = (p: ProviderSettings) =>
-    p.has_key && p.available && p.enabled !== false && !!(p.selected_models?.length || p.selected_model);
+/** Nhóm đang dùng ở trên, chưa dùng ở dưới; thẻ có trong `held` (đang mở) đứng yên chỗ cũ. */
+export function settingsProviderGroups(providers: ProviderSettings[], held?: Record<string, Placement>) {
+  const groups = providerGroups(providers, (p) => p.id, (p) => !!p.custom_kind).map((g) => ({
+    ...g,
+    ...placeProviders(g.items, held),
+  }));
   return [
-    ...groups.map((g) => ({ ...g, active: true, items: g.items.filter(active) })),
-    ...groups.map((g) => ({
-      ...g,
-      active: false,
-      items: g.items.filter((p) => !active(p)).sort((a, b) => Number(b.has_key) - Number(a.has_key)),
-    })),
+    ...groups.map(({ id, title, active }) => ({ id, title, active: true, items: active })),
+    ...groups.map(({ id, title, idle }) => ({ id, title, active: false, items: idle })),
   ].filter((group) => group.items.length);
 }
