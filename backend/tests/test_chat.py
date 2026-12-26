@@ -9,7 +9,7 @@ import json
 import pytest
 from conftest import FIXTURES, wait_for_source
 
-from app.chat.citations import cited_numbers, map_citations
+from app.chat.citations import cited_numbers, classify_citations, map_citations
 from app.chat.prompts import SYSTEM_PROMPT, build_user_turn, number_chunks
 from app.chat.styles import style_block
 from app.db import connect
@@ -465,6 +465,13 @@ def test_prompt_injection_in_source_is_escaped_and_flagged():
         assert phrase in SYSTEM_PROMPT, phrase
     assert 'thì nói "theo mục lục của tài liệu"' not in SYSTEM_PROMPT
     assert "PHONG CÁCH TRẢ LỜI ở cuối" in SYSTEM_PROMPT  # phong cách Tuỳ chỉnh được đổi giọng
+
+
+@pytest.mark.parametrize("case", json.loads((FIXTURES / "citation_ranges.json").read_text(encoding="utf-8")))
+def test_citation_ranges(case):
+    sources = case["sources"]
+    known = set(range(1, sources + 1)) if isinstance(sources, int) else set(sources)
+    assert classify_citations(case["text"], known) == (case["used"], [])
 
 
 def test_citation_parsing_edge_cases():
