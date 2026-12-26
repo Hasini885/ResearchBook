@@ -78,6 +78,35 @@ def test_update_detected_when_frontend_build_is_stale(monkeypatch, tmp_path):
     assert system.frontend_outdated() is True           # chưa build
 
 
+def test_launcher_builds_for_every_file_that_offers_an_update(monkeypatch, tmp_path):
+    """Khác nhau thì nút "Cài bản mới" hiện lại sau mỗi lần khởi động (#201)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("rb_launcher", system.ROOT_DIR / "scripts" / "launcher.py")
+    launcher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(launcher)  # type: ignore[union-attr]
+
+    fe = tmp_path / "frontend"
+    index = fe / "dist" / "index.html"
+    inputs = [fe / n for n in ("src/App.tsx", "public/logo.svg", "index.html", "package.json", "package-lock.json",
+                               "vite.config.ts", "tsconfig.json")]
+    old = time.time() - 100
+    for f in [index, *inputs]:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text("x", encoding="utf-8")
+        os.utime(f, (old, old))
+    monkeypatch.setattr(system, "FRONTEND_DIR", fe)
+    monkeypatch.setattr(launcher, "FRONTEND", fe)
+    monkeypatch.setenv(system.MODE_ENV, "start")
+    assert not system.frontend_outdated() and not launcher.frontend_needs_build()
+
+    for f in inputs:
+        os.utime(f, (old + 10, old + 10))
+        assert system.frontend_outdated(), f.name
+        assert launcher.frontend_needs_build(), f.name
+        os.utime(f, (old, old))
+
+
 def test_update_button_disabled_when_nothing_new(client, ctl):
     control, stopped = ctl
     r = client.post("/api/system/update")
