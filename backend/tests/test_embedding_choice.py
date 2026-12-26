@@ -224,6 +224,11 @@ def test_unavailable_choice_falls_back_to_default(db, nid, fake_api, monkeypatch
     st = index_status(db, nid)
     assert st["embedding"] == GEM and "Chưa có API key của OpenAI." in st["message"]
     assert "Gemini Embedding 2" in st["message"]
+    # Vẫn đọc tiếp bằng bộ thay thế: khác với đang chờ để thử lại.
+    assert (st["phase"], st["notice"]) == ("indexing", "fallback")
+    monkeypatch.setattr(embedding, "last_error", lambda nid: "Google Gemini đang lỗi máy chủ (HTTP 503).")
+    st = index_status(db, nid)
+    assert (st["phase"], st["notice"]) == ("indexing", "retry") and "HTTP 503" in st["message"]
     # Hãng bị tắt tạm trong Cài đặt cũng vậy.
     monkeypatch.setenv("OPENAI_API_KEY", "sk-proj-FAKEFAKEFAKE")
     monkeypatch.setattr(choice, "_disabled", lambda: {"openai"})

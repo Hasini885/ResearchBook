@@ -887,7 +887,7 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     embedder = nb.reader
     total = choice.coverage(conn, notebook_id)[0] if settings.embedding_provider == "off" else nb.total
     out: dict = {"enabled": embedder is not None, "provider": None, "label": None, "total": total,
-                 "embedded": 0, "phase": "off", "downloaded": 0, "download_total": 0, "message": None,
+                 "embedded": 0, "phase": "off", "downloaded": 0, "download_total": 0, "message": None, "notice": None,
                  "embedding": nb.spec, "search_label": None}
     if nb.searcher is not None and (embedder is None or nb.searcher.key != embedder.key):
         out["search_label"] = choice.embedder_label(nb.searcher)
@@ -903,6 +903,7 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     out["label"] = choice.embedder_label(embedder)
     if nb.unavailable:
         out["message"] = tr("{reason} Sổ tay đang dùng {label} thay.", reason=nb.unavailable, label=out["label"])
+        out["notice"] = "fallback"
     if local and not local_embed.model_ready():
         st = local_embed.state()
         out.update(phase="error" if st["phase"] == "error" else "downloading", downloaded=st["downloaded"],
@@ -913,6 +914,7 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     err = last_error(notebook_id) if out["phase"] == "indexing" else None
     if err:
         out["message"] = tr("Chưa đọc tiếp được: {error} Sẽ tự thử lại sau.", error=err)
+        out["notice"] = "retry"
     return out
 
 

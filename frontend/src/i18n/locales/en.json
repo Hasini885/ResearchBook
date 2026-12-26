@@ -46,6 +46,7 @@
  "AI viết kịch bản nói từ các nguồn đã chọn, rồi Gemini đọc thành giọng nói (thường 1-3 phút).": "The AI writes a spoken script from the selected sources, then Gemini reads it aloud (usually 1-3 minutes).",
  "AI vẽ sơ đồ nhánh từ nguồn, xoay quanh chủ đề bạn mô tả.": "The AI draws a branching map from your sources, built around the topic you describe.",
  "AI đang đọc hiểu nguồn…": "AI is reading your sources…",
+ "AI đang đọc nguồn bằng bộ khác…": "AI is reading with another engine…",
  "AI đã đọc hiểu xong nguồn": "AI has finished reading your sources",
  "AI đã đọc toàn bộ {n} nguồn để trả lời": {
   "one": "AI read {n} source in full to answer",
@@ -555,6 +556,7 @@
  "Không tải được danh sách nguồn. {error}": "Couldn't load the source list. {error}",
  "Không tải được danh sách sao lưu: {error}": "Couldn't load the backup list: {error}",
  "Không tải được ghi chú. {error}": "Couldn't load notes. {error}",
+ "Không tải được trạng thái đọc hiểu nguồn": "Couldn't load the reading status",
  "Không tải được tuỳ chọn.": "Couldn't load options.",
  "Không vẽ được sơ đồ này, hiện mã gốc.": "Couldn't draw this diagram; showing its source.",
  "Không đăng nhập được. Hãy thử lại.": "Couldn't sign in. Please try again.",

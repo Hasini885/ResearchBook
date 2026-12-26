@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BrainCircuit, Check, ChevronUp, Loader2, PackagePlus, Settings2, TriangleAlert } from "lucide-react";
+import { ArrowLeftRight, BrainCircuit, Check, ChevronUp, Loader2, PackagePlus, Settings2, TriangleAlert } from "lucide-react";
 import { api } from "../../api/client";
 import { keys, useIndexStatus } from "../../api/hooks";
 import type { EmbeddingOption, IndexStatus } from "../../api/types";
@@ -13,6 +13,7 @@ import { ProviderLogo } from "../common/ProviderLogo";
 import { useSettingsFrom } from "../common/SettingsLink";
 import { InlineError } from "../common/Status";
 import { askConfirm, toast } from "../common/ui";
+import { indexState } from "./indexState";
 
 /**
  * Dòng trạng thái cuối khung Nguồn: AI đã "đọc hiểu" (mã hoá RAG) nguồn tới đâu, bằng bộ đọc hiểu nào.
@@ -20,13 +21,24 @@ import { askConfirm, toast } from "../common/ui";
  * bộ mới đọc, AI tạm tìm bằng bộ đã đọc xong.
  */
 export function IndexBadge({ notebookId }: { notebookId: string }) {
-  const st = useIndexStatus(notebookId).data;
-  if (!st) return null;
+  const { data: st, isError, refetch } = useIndexStatus(notebookId);
+  if (!st) {
+    if (!isError) return null;
+    return (
+      <div role="status" className="flex items-center gap-2 border-t border-line px-3.5 py-2 text-[11.5px] text-fg-3">
+        <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+        <span className="min-w-0 flex-1">{t("Không tải được trạng thái đọc hiểu nguồn")}</span>
+        <button type="button" onClick={() => void refetch()} className="shrink-0 cursor-pointer text-accent-text hover:underline">
+          {t("Thử lại")}
+        </button>
+      </div>
+    );
+  }
   const info = indexText(st);
   if (!info) return null;
-  // Đang đọc mà gặp lỗi (key bị từ chối, mất mạng...): app đang chờ để thử lại, không phải "đang chạy".
-  const stalled = st.phase === "indexing" && !!st.message;
-  const busy = (st.phase === "downloading" || st.phase === "indexing") && !stalled;
+  const state = indexState(st);
+  const stalled = state === "waiting";
+  const busy = state === "downloading" || state === "reading" || state === "fallback";
   const pct =
     st.phase === "downloading"
       ? st.download_total ? Math.floor((st.downloaded / st.download_total) * 100) : 0
@@ -53,14 +65,16 @@ export function IndexBadge({ notebookId }: { notebookId: string }) {
             className={`group block w-full cursor-pointer px-3.5 py-2 text-left transition hover:bg-subtle/50 ${open ? "bg-subtle/50" : ""}`}
           >
             <span role="status" aria-live="polite" className={`flex items-center gap-2 text-[11.5px] ${tone}`}>
-              {busy ? (
+              {state === "fallback" ? (
+                <ArrowLeftRight className="size-3.5 shrink-0 animate-pulse" />
+              ) : busy ? (
                 <Loader2 className="size-3.5 shrink-0 animate-spin" />
               ) : stalled ? (
                 <TriangleAlert className="size-3.5 shrink-0" />
               ) : (
                 <BrainCircuit className="size-3.5 shrink-0" />
               )}
-              <span className="min-w-0 flex-1 truncate">{stalled ? t("AI tạm dừng đọc hiểu nguồn") : info.text}</span>
+              <span className="min-w-0 flex-1 truncate">{info.text}</span>
               {(busy || stalled) && <span className="shrink-0 tabular-nums">{pct}%</span>}
               <ChevronUp
                 className={`size-3.5 shrink-0 text-fg-3 transition-transform ${open ? "" : "rotate-180"} opacity-70 group-hover:opacity-100`}
@@ -99,15 +113,23 @@ export function IndexBadge({ notebookId }: { notebookId: string }) {
 /** Chữ hiển thị theo góc nhìn người dùng: AI đã "đọc hiểu" nguồn tới đâu, không nói thuật ngữ kỹ thuật. */
 function indexText(st: IndexStatus): { text: string; hint: string } | null {
   const local = st.provider === "local" || st.provider === "onnx";
-  switch (st.phase) {
+  const state = indexState(st);
+  switch (state) {
     case "ready":
       return {
         text: t("AI đã đọc hiểu xong nguồn"),
         hint: t("Bạn có thể hỏi bằng lời của mình (không cần đúng từ trong tài liệu), AI vẫn tìm ra đúng đoạn liên quan."),
       };
-    case "indexing":
+    case "reading":
+    case "fallback":
+    case "waiting":
       return {
-        text: t("AI đang đọc hiểu nguồn…"),
+        text:
+          state === "waiting"
+            ? t("AI tạm dừng đọc hiểu nguồn")
+            : state === "fallback"
+              ? t("AI đang đọc nguồn bằng bộ khác…")
+              : t("AI đang đọc hiểu nguồn…"),
         hint: st.search_label
           ? t("Vẫn hỏi được ngay: trong lúc đọc, AI tạm tìm bằng {name} (đã đọc xong).", { name: st.search_label })
           : `${t("Vẫn hỏi được ngay. Khi đọc xong, AI hiểu câu hỏi tốt hơn (kể cả khi bạn hỏi bằng lời của mình).")}${
