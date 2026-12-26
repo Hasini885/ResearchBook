@@ -395,6 +395,39 @@ async function main() {
       assert.ok(toml.includes('[mcp_servers.khac]\ncommand = "y"'));
       assert.ok(toml.startsWith('model = "x"'));
     });
+    const appData = process.platform === "win32"
+      ? homeEnv.APPDATA
+      : path.join(home, ...(process.platform === "darwin" ? ["Library", "Application Support"] : [".config"]));
+    const added = [
+      ["claude-desktop", path.join(appData, "Claude", "claude_desktop_config.json"), "mcpServers", { cwd: "/lam-viec" }],
+      ["cursor", cursorFile, "mcpServers", { disabled: true, autoApprove: ["list_notebooks"], envFile: ".env" }],
+      ["antigravity", agNew, "mcpServers", { disabledTools: ["delete_source"], disabled: false }],
+      ["vscode", path.join(appData, "Code", "User", "mcp.json"), "servers", { envFile: ".env", dev: { watch: "*.js" }, cwd: "/lam-viec" }],
+      ["gemini", path.join(home, ".gemini", "settings.json"), "mcpServers", { excludeTools: ["delete_source"], includeTools: ["read_note"], timeout: 9000, trust: false }],
+    ];
+    for (const [app, file, key, extra] of added) {
+      const first = runCli(["mcp", "install", app], homeEnv);
+      check(`12 mcp install ${app} giữ mọi thiết lập người dùng tự thêm (#193)`, () => {
+        assert.strictEqual(first.status, 0, first.stderr);
+        const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+        const installed = cfg[key].researchbook;
+        const mine = { ...extra, ...installed, env: { RESEARCHBOOK_MCP_READONLY: "1" } };
+        const save = (entry) => fs.writeFileSync(file, JSON.stringify({ ...cfg, [key]: { ...cfg[key], researchbook: entry } }));
+        const reinstall = () => {
+          const r = runCli(["mcp", "install", app], homeEnv);
+          assert.strictEqual(r.status, 0, r.stderr);
+          return [r.stdout, JSON.parse(fs.readFileSync(file, "utf8"))[key].researchbook];
+        };
+        save(mine);
+        const [same, kept] = reinstall();
+        assert.match(same, /đã có sẵn/);
+        assert.deepStrictEqual(kept, mine);
+        save({ ...mine, command: "cu", args: ["cu.js"] });
+        const [moved, updated] = reinstall();
+        assert.doesNotMatch(moved, /đã có sẵn/);
+        assert.deepStrictEqual(updated, mine);
+      });
+    }
     const badFile = path.join(home, ".gemini", "settings.json");
     fs.mkdirSync(path.dirname(badFile), { recursive: true });
     fs.writeFileSync(badFile, '{ // chú thích\n "a": 1 }');
