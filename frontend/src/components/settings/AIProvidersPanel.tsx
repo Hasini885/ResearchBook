@@ -37,6 +37,7 @@ import type {
 import { N, fmtNum, t, tr } from "../../i18n";
 import { formatPrice, formatTokens, LEVEL_LABEL } from "../../lib/models";
 import { settingsProviderGroups } from "../../lib/providerGroups";
+import { type Placement, placementOf } from "../../lib/providerPlacement";
 import { ProviderLogo } from "../common/ProviderLogo";
 import { SettingsIntro } from "./SettingsIntro";
 import { ErrorState, Spinner } from "../common/Status";
@@ -48,12 +49,16 @@ export const AI_CONFIG_KEY = ["settings", "ai"] as const;
 export function AIProvidersPanel() {
   const config = useQuery({ queryKey: AI_CONFIG_KEY, queryFn: api.aiConfig });
   const [adding, setAdding] = useState<CustomKind | null>(null);
+  // Các thẻ đang mở và chỗ của chúng lúc mở: thẻ chỉ chuyển nhóm sau khi được đóng.
+  const [opened, setOpened] = useState<Record<string, Placement>>({});
 
   if (config.isPending) return <Spinner />;
   if (config.isError) return <ErrorState message={config.error.message} onRetry={() => config.refetch()} />;
 
   const { providers, errors, max_custom } = config.data;
-  const groups = settingsProviderGroups(providers);
+  const groups = settingsProviderGroups(providers, opened);
+  const toggle = (p: ProviderSettings) =>
+    setOpened(({ [p.id]: placement, ...others }) => (placement ? others : { ...others, [p.id]: placementOf(p) }));
   const hints: Record<string, string> = {
     direct: t("Kết nối trực tiếp với hãng phát triển model bằng API key của hãng."),
     platforms: t("Một API key của nền tảng cho phép dùng model của nhiều hãng."),
@@ -109,6 +114,8 @@ export function AIProvidersPanel() {
           hint={active ? undefined : hints[id]}
           providers={items}
           max={max_custom}
+          opened={opened}
+          onToggle={toggle}
         />
       ))}
 
@@ -122,11 +129,15 @@ function ProviderGroup({
   hint,
   providers,
   max,
+  opened,
+  onToggle,
 }: {
   title: string;
   hint?: string;
   providers: ProviderSettings[];
   max: number;
+  opened: Record<string, Placement>;
+  onToggle: (p: ProviderSettings) => void;
 }) {
   if (!providers.length) return null;
   return (
@@ -137,7 +148,7 @@ function ProviderGroup({
       </div>
       <div className="space-y-2.5">
         {providers.map((p) => (
-          <ProviderCard key={p.id} p={p} maxCustom={max} />
+          <ProviderCard key={p.id} p={p} maxCustom={max} open={p.id in opened} onToggle={() => onToggle(p)} />
         ))}
       </div>
     </section>
@@ -163,8 +174,17 @@ function useApplyProvider() {
   };
 }
 
-function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number }) {
-  const [open, setOpen] = useState(false);
+function ProviderCard({
+  p,
+  maxCustom,
+  open,
+  onToggle,
+}: {
+  p: ProviderSettings;
+  maxCustom: number;
+  open: boolean;
+  onToggle: () => void;
+}) {
   const pickedIds = p.selected_models?.length ? p.selected_models : p.selected_model ? [p.selected_model] : [];
   const picked = p.models.filter((m) => pickedIds.includes(m.id));
   const enabled = p.enabled !== false;
@@ -186,7 +206,7 @@ function ProviderCard({ p, maxCustom }: { p: ProviderSettings; maxCustom: number
       <div className="flex items-center">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={onToggle}
         aria-expanded={open}
         className={`flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3.5 pl-4 pr-2 text-left transition hover:bg-subtle/40 sm:pl-5 ${
           p.has_key && !enabled ? "opacity-60" : ""
