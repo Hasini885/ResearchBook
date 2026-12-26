@@ -30,6 +30,7 @@ from typing import Any, Literal
 
 import httpx
 
+from ..i18n import tr
 from .errors import ProviderError, friendly_message, redact, status_kind
 from .model_info import ModelInfo
 from .reasoning import deep_merge, map_reasoning
@@ -40,6 +41,8 @@ log = logging.getLogger("researchbook.providers")
 Role = Literal["user", "assistant"]
 ReasoningLevel = Literal["off", "low", "medium", "high"]
 
+_SSE_FIELDS = frozenset({"data", "event", "id", "retry", ""})  # "" = dòng chú thích ": ..."
+MAX_NOT_STREAM_CHARS = 64_000  # đọc chừng này mà chưa thấy dòng SSE nào thì không phải luồng trả lời
 MAX_ATTEMPTS = 3  # tổng số lần thử với lỗi tạm thời (chỉ khi chưa nhận được chữ nào)
 
 
@@ -314,8 +317,11 @@ class HTTPProvider(LLMProvider):
                     async with client.stream("POST", url, headers=headers, json=body) as resp:
                         if resp.status_code >= 400:
                             err = await self._http_error(resp, model_name)
+                        elif resp.status_code >= 300:
+                            err = self.error("not_api", model_name, detail=f"HTTP {resp.status_code} -> "
+                                                                           f"{resp.headers.get('location', '')[:500]}")
                         else:
-                            lines = self.sse_lines(resp.aiter_lines())
+                            lines = self._stream_lines(self.sse_lines(resp.aiter_lines()), model_name)
                             async for event in self.parse_events(iter_sse(lines), model_name):
                                 if event.type in ("token", "thinking"):
                                     produced = True
@@ -344,6 +350,43 @@ class HTTPProvider(LLMProvider):
                 continue
             yield StreamEvent.make_error(err)
             return
+
+    async def _stream_lines(self, lines: AsyncIterator[str], model: str) -> AsyncIterator[str]:
+        """Chuyển tiếp các dòng của luồng. Hết mà không có dòng SSE nào (trang web, JSON): ném lỗi nói rõ điều đó.
+
+        Dựa vào nội dung chứ không vào content-type: có cổng gửi luồng SSE đúng nhưng ghi sai content-type."""
+        other: list[str] = []
+        size = 0
+        is_stream = False
+        async for line in lines:
+            if not is_stream and line.strip():
+                is_stream = line.lstrip("\ufeff").partition(":")[0] in _SSE_FIELDS
+                if not is_stream:
+                    other.append(line)
+                    size += len(line)
+                    if size > MAX_NOT_STREAM_CHARS:
+                        break
+            yield line
+        if other and not is_stream:
+            raise _Abort(self._not_a_stream("\n".join(other), model))
+
+    def _not_a_stream(self, raw: str, model: str) -> ProviderError:
+        """Lỗi cho câu trả lời HTTP 200 không phải luồng SSE."""
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            payload = None
+        err = payload.get("error") if isinstance(payload, dict) else None
+        if not err:
+            return self.error("not_api", model, detail=f"HTTP 200, không phải SSE: {raw[:500]}")  # i18n-ignore
+        status = str(err.get("code") if isinstance(err, dict) else payload.get("code"))
+        out = self.classify_http_error(int(status) if status.isdecimal() else 200, payload, raw, model, None)
+        text = str((err.get("message") if isinstance(err, dict) else None) or err)
+        if out.code in ("unknown", "server", "bad_request"):  # mã chung không nói được gì: đưa nguyên lời báo lỗi
+            out = self.error("unknown", model, detail=out.detail)
+            out.message = tr('{provider} báo lỗi: "{error}"', provider=self.label,
+                             error=redact(" ".join(text.split()), self.api_key)[:300])
+        return out
 
     async def _http_error(self, resp: httpx.Response, model: str) -> ProviderError:
         raw_bytes = await resp.aread()

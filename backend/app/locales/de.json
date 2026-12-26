@@ -707,10 +707,12 @@
   "one": "{n} Modell eingestellt oder gelöscht",
   "other": "{n} Modelle eingestellt oder gelöscht"
  },
+ "{provider} báo lỗi: \"{error}\"": "{provider} meldet einen Fehler: \"{error}\"",
  "{provider} chỉ nhận: {allowed}": "{provider} akzeptiert nur: {allowed}",
  "{provider} chỉ nhận: {allowed} hoặc số {field}": "{provider} akzeptiert nur: {allowed} oder eine Zahl für {field}",
  "{provider} không có model \"{model}\". Hãy kiểm tra lại đúng tên (phân biệt chữ hoa/thường, gạch nối, dấu chấm).": "{provider} hat kein Modell „{model}“. Prüfe den genauen Namen (Groß-/Kleinschreibung, Bindestriche und Punkte zählen).",
  "{provider} không cần endpoint riêng.": "{provider} braucht keinen eigenen Endpunkt.",
+ "{provider} không trả lời như một API (nhận được trang web, chuyển hướng hoặc dữ liệu lạ). Nếu bạn tự nhập địa chỉ, hãy kiểm tra lại: nhiều cổng cần \"/v1\" ở cuối và \"https\" ở đầu.": "{provider} antwortet nicht wie eine API (sondern mit einer Webseite, einer Weiterleitung oder unerwarteten Daten). Falls du die Adresse selbst eingegeben hast, prüfe sie noch einmal: Viele Gateways brauchen \"/v1\" am Ende und \"https\" am Anfang.",
  "{provider} phản hồi quá lâu (hơn 90 giây).": "{provider} hat zu lange für die Antwort gebraucht (über 90 Sekunden).",
  "{provider} phản hồi quá lâu nên ResearchBook đã ngừng chờ. Hãy thử lại, hoặc chọn mức suy luận thấp hơn.": "{provider} hat zu lange für die Antwort gebraucht, daher hat ResearchBook das Warten abgebrochen. Versuche es erneut oder wähle eine niedrigere Reasoning-Stufe.",
  "{provider} phản hồi quá lâu, chưa kiểm tra được tên model.": "{provider} hat zu lange für die Antwort gebraucht, daher konnte der Modellname nicht geprüft werden.",
