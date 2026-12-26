@@ -282,17 +282,59 @@ export function ConfirmHost() {
 
 // ------------------------------------------------------------------ thông báo nhỏ (toast)
 
+type ToastItemData = { id: string; message: string; kind: "ok" | "error" };
 type ToastFn = (message: string, kind?: "ok" | "error") => void;
 let pushToast: ToastFn = () => {};
 export const toast: ToastFn = (m, k) => pushToast(m, k);
 
+function ToastEntry({ item, onClose }: { item: ToastItemData; onClose: (id: string) => void }) {
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (item.kind === "error" || paused) return;
+    const ms = Math.max(3200, Math.min(10000, item.message.length * 60));
+    const timer = window.setTimeout(() => onClose(item.id), ms);
+    return () => window.clearTimeout(timer);
+  }, [item.id, item.kind, item.message.length, onClose, paused]);
+  return (
+    <div
+      role={item.kind === "error" ? "alert" : "status"}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+      className={`rb-float rb-pop pointer-events-auto flex max-w-lg items-start gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+        item.kind === "error"
+          ? "border-danger-line bg-danger-soft text-danger"
+          : "border-line-strong/80 bg-raised text-fg"
+      }`}
+    >
+      {item.kind === "error" ? (
+        <AlertCircle className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
+      ) : (
+        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-ok" aria-hidden />
+      )}
+      <span className="min-w-0 flex-1 whitespace-pre-line break-words">{item.message}</span>
+      <button
+        type="button"
+        onClick={() => onClose(item.id)}
+        aria-label={t("Đóng")}
+        className="mt-0.5 -mr-1.5 shrink-0 cursor-pointer rounded-md p-0.5 opacity-70 transition hover:bg-black/5 hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent dark:hover:bg-white/10"
+      >
+        <X className="size-3.5" aria-hidden />
+      </button>
+    </div>
+  );
+}
+
 export function Toaster() {
   const [items, setItems] = useStateList();
+  const dismissRef = useRef<(id: string) => void>(() => {});
+  dismissRef.current = (id: string) => setItems((cur) => cur.filter((x) => x.id !== id));
+  const dismiss = useRef((id: string) => dismissRef.current(id)).current;
   useEffect(() => {
     pushToast = (message, kind = "ok") => {
       const id = Math.random().toString(36).slice(2);
       setItems((cur) => [...cur.slice(-2), { id, message, kind }]);
-      window.setTimeout(() => setItems((cur) => cur.filter((x) => x.id !== id)), 3200);
     };
     return () => {
       pushToast = () => {};
@@ -304,26 +346,12 @@ export function Toaster() {
       aria-live="polite"
     >
       {items.map((item) => (
-        <div
-          key={item.id}
-          className={`rb-float rb-pop pointer-events-auto flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium ${
-            item.kind === "error"
-              ? "border-danger-line bg-danger-soft text-danger"
-              : "border-line-strong/80 bg-raised text-fg"
-          }`}
-        >
-          {item.kind === "error" ? (
-            <AlertCircle className="size-4 shrink-0 text-danger" />
-          ) : (
-            <CheckCircle2 className="size-4 shrink-0 text-ok" />
-          )}
-          <span>{item.message}</span>
-        </div>
+        <ToastEntry key={item.id} item={item} onClose={dismiss} />
       ))}
     </div>
   );
 }
 
 function useStateList() {
-  return useState<{ id: string; message: string; kind: "ok" | "error" }[]>([]);
+  return useState<ToastItemData[]>([]);
 }
