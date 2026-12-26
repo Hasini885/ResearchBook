@@ -2017,8 +2017,8 @@ function installJson(target, entry, t) {
   }
   const servers = data[target.key] && typeof data[target.key] === "object" && !Array.isArray(data[target.key]) ? data[target.key] : {};
   const old = servers.researchbook;
-  const next = target.stdio ? { type: "stdio", ...entry } : { ...entry };
-  if (old && old.env) next.env = old.env;
+  const kept = old && typeof old === "object" && !Array.isArray(old) ? old : {};
+  const next = { ...kept, ...(target.stdio ? { type: "stdio" } : {}), ...entry };
   if (old && JSON.stringify(old) === JSON.stringify(next)) return "unchanged";
   data[target.key] = { ...servers, researchbook: next };
   writeAtomic(target.file, `${JSON.stringify(data, null, 2)}\n`, hadFile);
