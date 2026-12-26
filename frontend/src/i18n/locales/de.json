@@ -1617,5 +1617,7 @@
  "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": {
   "one": "„{title}“ und alles darin ({n} Quelle, Chats und Notizen) werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Wenn du eine Kopie behalten willst, nutze vorher „Als .zip exportieren“.",
   "other": "„{title}“ und alles darin ({n} Quellen, Chats und Notizen) werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Wenn du eine Kopie behalten willst, nutze vorher „Als .zip exportieren“."
- }
+ },
+  "Notebook khác ({n})": "Weitere Notebooks ({n})",
+  "Tổng chi phí của {n} notebook còn lại": "Gesamtkosten der übrigen {n} Notebooks"
 }
