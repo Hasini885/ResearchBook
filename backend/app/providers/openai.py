@@ -15,7 +15,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from .base import ChatMessage, HTTPProvider, StreamEvent, Usage, loads
-from .errors import ProviderError, status_kind
+from .errors import ProviderError, is_too_large_for_plan, is_too_long, status_kind
 from .model_info import ModelInfo
 from .reasoning import map_reasoning
 from .sse import SSEEvent
@@ -190,6 +190,8 @@ class OpenAIProvider(HTTPProvider):
 
 def _code(code: Any, message: str, default: str = "unknown") -> str:
     code = str(code or "")
+    if is_too_large_for_plan(message):
+        return "too_large_for_plan"  # mã vẫn là rate_limit_exceeded
     if code in _ERROR_CODES:
         return _ERROR_CODES[code]
     if "policy" in code or "safety" in code:
@@ -197,7 +199,7 @@ def _code(code: Any, message: str, default: str = "unknown") -> str:
     low = message.lower()
     if "quota" in low or "billing" in low:
         return "quota"
-    if "context length" in low or "context window" in low:
+    if is_too_long(message):
         return "context_too_long"
     return default
 
