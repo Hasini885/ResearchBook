@@ -1459,6 +1459,7 @@ const SECRET_PATTERNS = [
   [/\b(?:xai|gsk|pa|jina|hf|ghp|gho|github_pat|nvapi)[_-][A-Za-z0-9_-]{20,}/g, false],
   [/\bbearer\s+[A-Za-z0-9._-]{8,}/gi, false],
   [/([?&](?:unlock|ticket|dl)=)[^\s&"'#]+/gi, true],
+  [/(Đã tự đặt tên notebook \S+ -> ).*/g, true],    // nhật ký của bản cũ có tên notebook
   [/((?:api[_-]?key|x-api-key|token|password|passwd|secret|authorization|cookie|session)["']?\s*[:=]\s*["']?)[^\s"',;&]{6,}/gi, true],
 ];
 
