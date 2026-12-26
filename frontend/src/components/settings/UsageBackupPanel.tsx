@@ -540,6 +540,10 @@ function UsageSection({
                     <span className="inline-flex items-center gap-1.5 italic text-fg-3">
                       <Trash2 className="size-3.5 shrink-0" aria-hidden /> {t("Không rõ/Đã xóa")}
                     </span>
+                  ) : n.other_count ? (
+                    <span className="italic text-fg-2">
+                      {t("Notebook khác ({n})", { n: fmtNum(n.other_count) })}
+                    </span>
                   ) : (
                     nbTitle(n.title) ?? ""
                   ),
@@ -549,9 +553,11 @@ function UsageSection({
                 titles={data.by_notebook.map((n) =>
                   n.deleted
                     ? t("Tổng chi phí của các notebook đã xoá và các lần gọi không thuộc notebook nào (vd. nút Chạy thử trong Cài đặt)")
-                    : (nbTitle(n.title) ?? ""),
+                    : n.other_count
+                      ? t("Tổng chi phí của {n} notebook còn lại", { n: fmtNum(n.other_count) })
+                      : (nbTitle(n.title) ?? ""),
                 )}
-                rowClassNames={data.by_notebook.map((n) => (n.deleted ? "bg-subtle/30" : undefined))}
+                rowClassNames={data.by_notebook.map((n) => (n.deleted || n.other_count ? "bg-subtle/30" : undefined))}
               />
             </div>
           </div>

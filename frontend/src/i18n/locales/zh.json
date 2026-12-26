@@ -1464,5 +1464,7 @@
  "Ứng dụng AI": "AI 应用",
  "Ứng dụng chỉ nhận kết nối mới khi được mở lại.": "应用重新打开后才会识别新连接。",
  "Ứng dụng khác": "其他应用",
- "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": "“{title}”及其中的全部内容（{n} 个来源、对话和笔记）将被永久删除，无法恢复。如需保留副本，请先“导出 .zip”。"
+ "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": "“{title}”及其中的全部内容（{n} 个来源、对话和笔记）将被永久删除，无法恢复。如需保留副本，请先“导出 .zip”。",
+  "Notebook khác ({n})": "其他笔记本（{n}）",
+  "Tổng chi phí của {n} notebook còn lại": "其余 {n} 个笔记本的总费用"
 }

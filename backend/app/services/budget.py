@@ -412,7 +412,21 @@ def summary(conn: sqlite3.Connection, days: int = 30, hours: int | None = None) 
         " SUM(u.credits) AS credits"
         f" FROM usage_log u LEFT JOIN notebooks n ON n.id = u.notebook_id WHERE {where_u}"
         " GROUP BY n.id ORDER BY SUM(u.cost_usd) DESC NULLS LAST, COUNT(*) DESC", (since,))]
-    by_notebook = [{**r, "deleted": False} for r in nb_rows if r["notebook_id"] is not None][:20]
+    live_rows = [{**r, "deleted": False} for r in nb_rows if r["notebook_id"] is not None]
+    by_notebook = live_rows[:20]
+    extra_rows = live_rows[20:]
+    if extra_rows:
+        priced_costs = [r["cost_usd"] for r in extra_rows if r["cost_usd"] is not None]
+        priced_credits = [r["credits"] for r in extra_rows if r["credits"] is not None]
+        by_notebook.append({
+            "notebook_id": None,
+            "title": None,
+            "calls": sum(r["calls"] for r in extra_rows),
+            "cost_usd": sum(priced_costs) if priced_costs else None,
+            "credits": sum(priced_credits) if priced_credits else None,
+            "deleted": False,
+            "other_count": len(extra_rows),
+        })
     by_notebook += [{**r, "deleted": True} for r in nb_rows if r["notebook_id"] is None]
     return {"budget": st.as_dict(), "days": days, "hours": hours, "since": since, "by_day": by_day,
             "by_model": by_model, "by_kind": by_kind, "by_notebook": by_notebook}
