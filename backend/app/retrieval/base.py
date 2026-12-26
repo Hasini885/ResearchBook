@@ -74,4 +74,7 @@ class RetrievalResult:
     used_tokens: int             # tổng token các đoạn trả về
     full_budget_tokens: int      # ngưỡng token cho chế độ gửi toàn bộ
     reason: str                  # giải thích ngắn (tiếng Việt) vì sao chọn chế độ này
-    retrievers: list[str] = field(default_factory=list)
+    retrievers: list[str] = field(default_factory=list)          # đã chạy (kể cả khi không thấy đoạn nào)
+    retrievers_matched: list[str] = field(default_factory=list)  # trong số đó, cách nào tìm ra đoạn
+    # Cách tìm bị bỏ qua -> lý do: "budget" | "model_error" | "model_not_ready" | "not_indexed".
+    retrievers_skipped: dict[str, str] = field(default_factory=dict)

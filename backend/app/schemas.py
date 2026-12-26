@@ -533,6 +533,8 @@ class RetrieveResponse(BaseModel):
     used_tokens: int
     full_budget_tokens: int
     retrievers: list[str]
+    retrievers_matched: list[str]
+    retrievers_skipped: dict[str, str]
     chunks: list[RetrievedChunkOut]
 
 
