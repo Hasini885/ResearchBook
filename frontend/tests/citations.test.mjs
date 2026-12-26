@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { linkCitations, plainForCopy } from "../src/lib/citations.ts";
 
@@ -32,3 +33,20 @@ test("existing citation groups and explicit links still render as before", () =>
     "`arr[0]` Evidence [1–4](#cites-1.2.3.4) and [1](https://example.com).",
   );
 });
+
+const ranges = new URL("../../backend/tests/fixtures/citation_ranges.json", import.meta.url);
+for (const { text, sources, used } of JSON.parse(readFileSync(ranges, "utf8"))) {
+  test(`citation range: ${text}`, () => {
+    const known = new Set(Array.isArray(sources) ? sources : Array.from({ length: sources }, (_, i) => i + 1));
+    const linked = linkCitations(text, known, true);
+    const copied = plainForCopy(text, known, true);
+    if (!used.length) {
+      assert.equal(linked, text);
+      assert.equal(copied, text);
+      return;
+    }
+    const numbers = [...linked.matchAll(/#cites?-([\d.]+)/g)].flatMap((m) => m[1].split(".").map(Number));
+    assert.deepEqual(numbers, used);
+    assert.equal(copied, "Bản.");
+  });
+}

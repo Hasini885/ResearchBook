@@ -53,18 +53,23 @@ def _citation_prose(text: str) -> Iterator[str]:
         yield block.content[offset:]
 
 
-def _numbers(inner: str) -> list[int]:
+def _numbers(inner: str) -> list[int] | None:
     nums: list[int] = []
-    for part in _PART.finditer(inner):
+    for item in re.split(r"[,;]", inner):
+        part = _PART.fullmatch(item.strip())
+        if not part:
+            return None
         if part.group(3):
             nums.append(int(part.group(3)))
         else:
             a, b = int(part.group(1)), int(part.group(2))
-            nums += list(range(a, b + 1)) if 0 < b - a <= MAX_RANGE else [a, b]
+            if not 0 <= b - a <= MAX_RANGE:
+                return None
+            nums.extend(range(a, b + 1))
     return nums
 
 
-def _citations(text: str, max_n: int) -> Iterator[list[int]]:
+def _citations(text: str, known: set[int]) -> Iterator[list[int]]:
     """(các số, có phải trích dẫn) cho từng cụm [..]. Cụm NHIỀU số ([a, b], [a-b]) chỉ là trích dẫn khi mọi số đều là
     nguồn có thật - "[18, 60]" trong "tuổi từ 18 đến 60" là khoảng giá trị, giữ nguyên chữ. Đứng sau ký hiệu / từ chỉ
     khoảng (∈, =, "miền", "khoảng"...) thì không bao giờ là trích dẫn."""
@@ -73,14 +78,16 @@ def _citations(text: str, max_n: int) -> Iterator[list[int]]:
             if _MATH_BEFORE.search(prose[max(0, m.start() - 16):m.start()]):
                 continue
             nums = _numbers(m.group(1))
+            if nums is None:
+                continue
             group = len(re.findall(r"\d{1,3}", m.group(1))) > 1
-            if group and not all(1 <= n <= max_n for n in nums):
+            if group and not all(n in known for n in nums):
                 continue
             yield nums
 
 
 def classify_citations(text: str, known: set[int]) -> tuple[list[int], list[int]]:
-    found = dict.fromkeys(n for nums in _citations(text, len(known)) for n in nums)
+    found = dict.fromkeys(n for nums in _citations(text, known) for n in nums)
     return [n for n in found if n in known], sorted(found.keys() - known)
 
 
