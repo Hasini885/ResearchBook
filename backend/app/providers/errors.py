@@ -72,6 +72,10 @@ MESSAGES: dict[str, str] = {
     "interrupted": N_(
         "Kết nối tới {provider} bị ngắt giữa chừng nên câu trả lời chưa đầy đủ. Hãy thử lại."
     ),
+    "not_api": N_(
+        "{provider} không trả lời như một API (nhận được trang web, chuyển hướng hoặc dữ liệu lạ). Nếu bạn tự "
+        "nhập địa chỉ, hãy kiểm tra lại: nhiều cổng cần \"/v1\" ở cuối và \"https\" ở đầu."
+    ),
     "model_not_found": N_(
         "Model \"{model}\" không tồn tại hoặc tài khoản {provider} của bạn chưa được dùng model "
         "này. Hãy chọn model khác trong Cài đặt → AI & API key."
