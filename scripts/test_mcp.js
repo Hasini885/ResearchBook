@@ -15,6 +15,8 @@ const NOTEBOOKS = [
   { id: "nb2", title: "Lịch sử Việt Nam", source_count: 0, updated_at: "x" },
   { id: "nb3", title: "Lịch sử thế giới", source_count: 0, updated_at: "x" },
   { id: "nb4", title: "Nhật ký riêng", source_count: 0, updated_at: "x", locked: true },
+  { id: "nb5", title: "Tài chính gia đình", source_count: 0, updated_at: "x" },
+  { id: "nb6", title: "用GPT学习中文", source_count: 0, updated_at: "x" },
 ];
 const SOURCE = { id: "s1", notebook_id: "nb1", title: "ok", type: "text", status: "ready", enabled: true, chunk_count: 1 };
 
@@ -49,11 +51,14 @@ function fakeBackend() {
         seen.patches.push({ url: u, body: JSON.parse(body.toString("utf8")) });
         if (u === "/api/notebooks/nb2") return send(200, { ...NOTEBOOKS[1], ...JSON.parse(body.toString("utf8")) });
         if (u === "/api/notes/n1") return send(200, { id: "n1", notebook_id: "nb1", title: "Ghi chú", content: "x" });
+        if (u === "/api/sources/s1") return send(200, SOURCE);
       }
+      if (req.method === "POST" && u === "/api/notebooks/nb1/notes") return send(201, { id: "n8", notebook_id: "nb1", title: "Mới" });
+      if (["/api/notebooks/nb1/sources/text", "/api/notebooks/nb1/sources/url"].includes(u)) return send(201, SOURCE);
       if (u === "/api/health") return send(200, { status: "ok", version: "test", schema_version: 99 });
       if (u === "/api/budget") return send(200, { blocked: false });
       if (u === "/api/notebooks") return send(200, NOTEBOOKS);
-      if (["/api/notebooks/nb2/notes", "/api/notebooks/nb2/chat-sessions", "/api/notebooks/nb2/sources"].includes(u)) return send(200, []);
+      if (["/api/notebooks/nb2/notes", "/api/notebooks/nb2/chat-sessions", "/api/notebooks/nb2/sources", "/api/notebooks/nb5/sources", "/api/notebooks/nb6/sources"].includes(u)) return send(200, []);
       if (u === "/api/notes/n1") return send(200, { id: "n1", notebook_id: "nb1", kind: "manual", title: "Ghi chú", content: "Dòng đầu", updated_at: "x" });
       if (u === "/api/notebooks/nb1/chat") {
         seen.chats.push(JSON.parse(body.toString("utf8")));
@@ -312,6 +317,13 @@ async function main() {
       // Các lệnh trong một lượt chạy song song: thứ tự hai lệnh DELETE không cố định.
       assert.deepStrictEqual([...seen.deletes].sort(), ["/api/notebooks/nb2", "/api/notes/n1"]);
     });
+    const named = await mcp(env, ["GPT", "chinh", "chính gia", "学习", "AI"].map((notebook) => call("list_sources", { notebook })));
+    check("191 một phần của tên: chỉ khớp từ đầu một từ, trừ chữ viết liền", () => {
+      assert.deepStrictEqual(named.slice(0, 4).map((r) => r.result.structuredContent.notebook.id), ["nb6", "nb5", "nb5", "nb6"]);
+      assert.strictEqual(named[4].result.structuredContent.error.code, "NOT_FOUND");
+      assert.match(text(named[4]), /Có phải: "Tài chính gia đình" \(nb5\)/);
+    });
+
     check("10 sửa notebook và nối thêm vào ghi chú", () => {
       assert.strictEqual(r8[2].result.structuredContent.status, "updated");
       // Hai lệnh sửa cũng chạy song song: tìm theo địa chỉ, không theo thứ tự.
@@ -435,6 +447,26 @@ async function main() {
     check("12 mcp install không ghi đè tệp JSON có chú thích", () => {
       assert.strictEqual(i4.status, 1);
       assert.strictEqual(fs.readFileSync(badFile, "utf8"), '{ // chú thích\n "a": 1 }');
+    });
+
+    const file = path.join(allowed, "191.txt");
+    fs.writeFileSync(file, "x");
+    const writes = await mcp(env, [
+      call("create_note", { notebook: "nb1", title: "Mới", content: "x" }),
+      call("add_file_source", { notebook: "nb1", path: file, wait_seconds: 0 }),
+      call("add_text_source", { notebook: "nb1", text: "x", wait_seconds: 0 }),
+      call("add_url_source", { notebook: "nb1", url: "https://example.com/", wait_seconds: 0 }),
+      call("create_studio_note", { notebook: "nb1", task: "summary" }),
+      call("ask_notebook", { notebook: "nb1", question: "x" }),
+      call("update_source", { source_id: "s1", enabled: true }),
+      call("update_note", { note_id: "n1", title: "x" }),
+      call("delete_source", { source_id: "s1" }),
+      call("delete_source", { source_id: "s1", confirm: true }),
+      call("delete_note", { note_id: "n1" }),
+      call("delete_note", { note_id: "n1", confirm: true }),
+    ]);
+    check("191 công cụ ghi trả về tên notebook", () => {
+      for (const r of writes) assert.strictEqual(r.result.structuredContent.notebook_title, "Sổ thử", text(r));
     });
 
     // Issue #38: search_notebook over all notebooks must not swallow errors
