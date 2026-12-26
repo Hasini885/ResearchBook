@@ -695,6 +695,7 @@ class IndexStatus(BaseModel):
     downloaded: int = 0              # byte đã tải (model chạy trên máy)
     download_total: int = 0
     message: str | None = None
+    notice: str | None = None        # loại message: fallback (đang dùng bộ khác thay) | retry (đang chờ để thử lại)
     embedding: str | None = None     # bộ đọc hiểu sổ tay đang dùng: "local" | "<hãng>:<model>"
     search_label: str | None = None  # bộ đang TẠM dùng để tìm (bộ đang chọn chưa đọc xong)
 

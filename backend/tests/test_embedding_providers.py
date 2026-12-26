@@ -194,6 +194,7 @@ def test_rejected_key_is_reported_and_not_retried_until_fixed(voyage_nb, monkeyp
     try:
         st = index_status(conn, voyage_nb)
         assert st["phase"] == "indexing" and "từ chối API key" in st["message"] and "tự thử lại" in st["message"]
+        assert st["notice"] == "retry"
         # Giao diện hỏi trạng thái liên tục: không gọi lại API trong lúc chờ.
         assert embed_pending(voyage_nb) == 0 and len(calls) == 1
         # Đổi bộ đọc hiểu (hoặc đổi key) -> quên lỗi, thử lại ngay.

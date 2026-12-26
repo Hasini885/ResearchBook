@@ -279,6 +279,8 @@ export interface IndexStatus {
   downloaded: number;
   download_total: number;
   message: string | null;
+  /** Loại message: đang dùng bộ khác thay cho bộ đã chọn, hoặc đang chờ để thử lại. */
+  notice: "fallback" | "retry" | null;
   /** Bộ đọc hiểu sổ tay đang dùng: "local" | "<hãng>:<model>". */
   embedding?: string | null;
   /** Bộ đang TẠM dùng để tìm (bộ đang chọn chưa đọc xong). */

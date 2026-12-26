@@ -46,6 +46,7 @@
  "AI viết kịch bản nói từ các nguồn đã chọn, rồi Gemini đọc thành giọng nói (thường 1-3 phút).": "L'IA rédige un script parlé à partir des sources sélectionnées, puis Gemini le lit à voix haute (généralement 1-3 minutes).",
  "AI vẽ sơ đồ nhánh từ nguồn, xoay quanh chủ đề bạn mô tả.": "L'IA dessine une carte arborescente à partir des sources, autour du sujet que vous décrivez.",
  "AI đang đọc hiểu nguồn…": "L'IA lit vos sources…",
+ "AI đang đọc nguồn bằng bộ khác…": "L'IA lit avec un autre moteur…",
  "AI đã đọc hiểu xong nguồn": "L'IA a fini de lire vos sources",
  "AI đã đọc toàn bộ {n} nguồn để trả lời": {
   "one": "L'IA a lu l'intégralité de {n} source pour répondre",
@@ -557,6 +558,7 @@
  "Không tải được danh sách nguồn. {error}": "Impossible de charger la liste des sources. {error}",
  "Không tải được danh sách sao lưu: {error}": "Impossible de charger la liste des sauvegardes : {error}",
  "Không tải được ghi chú. {error}": "Impossible de charger les notes. {error}",
+ "Không tải được trạng thái đọc hiểu nguồn": "Impossible de charger l'état de lecture",
  "Không tải được tuỳ chọn.": "Impossible de charger les options.",
  "Không vẽ được sơ đồ này, hiện mã gốc.": "Impossible de dessiner ce diagramme ; affichage du code source.",
  "Không đăng nhập được. Hãy thử lại.": "Connexion impossible. Réessayez.",
