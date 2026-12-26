@@ -83,6 +83,18 @@ function fakeBackend() {
           ["done", { note_id: "n9", note: { id: "n9", kind: "presentation", title: "Bản trình bày 6 trang chiếu" } }],
         ]);
       }
+      if (u === "/api/notebooks/nb3/sources") {
+        return send(200, [
+          { ...SOURCE, id: "s3", notebook_id: "nb3", title: "Cổ đại" },
+          { ...SOURCE, id: "s4", notebook_id: "nb3", title: "Trung đại", enabled: false },
+          { ...SOURCE, id: "s5", notebook_id: "nb3", title: "Hiện đại", enabled: false },
+        ]);
+      }
+      if (u === "/api/notebooks/nb3/retrieve") {
+        const { source_ids: ids = ["s3"] } = JSON.parse(body.toString("utf8"));
+        const chunk = { id: 7, chunk_id: 7, source_id: "s3", source_title: "Cổ đại", content: "Ai Cập", score: 1 };
+        return send(200, { retrievers: ["fts"], chunks: ids.includes("s3") ? [chunk] : [] });
+      }
       if (u === "/api/notebooks/nb1/retrieve") {
         seen.retrieve.push(JSON.parse(body.toString("utf8")));
         return send(200, { retrievers: ["fts"], chunks: [] });
@@ -335,6 +347,21 @@ async function main() {
       // Các lệnh trong một lượt chạy song song: thứ tự hai lệnh DELETE không cố định.
       assert.deepStrictEqual([...seen.deletes].sort(), ["/api/notebooks/nb2", "/api/notes/n1"]);
     });
+    const off = await mcp(env, [["s4", "s5"], ["s3", "s4"], ["s3"], ["la"]].map((source_ids) =>
+      call("search_notebook", { notebook: "nb3", query: "Ai Cập", source_ids })));
+    check("143 mọi nguồn được chọn đang tắt: nói rõ là không tìm", () => {
+      assert.doesNotMatch(text(off[0]), /Không tìm thấy đoạn nào/);
+      assert.match(text(off[0]), /Nguồn đang tắt.*"Trung đại" \(s4\), "Hiện đại" \(s5\)/);
+      assert.deepStrictEqual(off[0].result.structuredContent.disabled_sources.map((s) => s.id), ["s4", "s5"]);
+      assert.deepStrictEqual(off[0].result.structuredContent.chunks, []);
+    });
+    check("143 một phần nguồn đang tắt: trả kết quả và nhắc nguồn bị bỏ qua", () => {
+      assert.match(text(off[1]), /Ai Cập[^]*Nguồn đang tắt.*"Trung đại" \(s4\)/);
+      assert.strictEqual(off[1].result.structuredContent.chunks.length, 1);
+      for (const r of off.slice(2)) assert.ok(!("disabled_sources" in r.result.structuredContent), text(r));
+      assert.match(text(off[3]), /Không tìm thấy đoạn nào/);
+    });
+
     check("10 sửa notebook và nối thêm vào ghi chú", () => {
       assert.strictEqual(r8[2].result.structuredContent.status, "updated");
       // Hai lệnh sửa cũng chạy song song: tìm theo địa chỉ, không theo thứ tự.
