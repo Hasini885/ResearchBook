@@ -1619,5 +1619,6 @@
   "other": "„{title}“ und alles darin ({n} Quellen, Chats und Notizen) werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Wenn du eine Kopie behalten willst, nutze vorher „Als .zip exportieren“."
  },
   "Notebook khác ({n})": "Weitere Notebooks ({n})",
-  "Tổng chi phí của {n} notebook còn lại": "Gesamtkosten der übrigen {n} Notebooks"
+  "Tổng chi phí của {n} notebook còn lại": "Gesamtkosten der übrigen {n} Notebooks",
+  "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Stündliche Kosten (Vietnam-Zeit, GMT+7; für Details darüberfahren)"
 }

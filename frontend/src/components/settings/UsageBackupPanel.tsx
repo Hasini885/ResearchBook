@@ -9,7 +9,7 @@ import { ProviderLogo } from "../common/ProviderLogo";
 import { QuotaGroups, hasAnyQuota, useNow, useResetWatcher } from "../common/QuotaBars";
 import { ErrorState, Spinner } from "../common/Status";
 import { Button, askConfirm, toast } from "../common/ui";
-import { N, fmtNum, t, tr } from "../../i18n";
+import { N, fmtNum, locale, t, tr } from "../../i18n";
 import { formatUsd } from "../../lib/cost";
 import { nbTitle } from "../../lib/notebookTitle";
 import { useRemoteView } from "../remote/RemoteLoginGate";
@@ -591,9 +591,11 @@ function compactTokens(n: number): string {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const shortDate = (d: Date, loc: string) =>
+  new Intl.DateTimeFormat(loc, { month: "numeric", day: "numeric" }).format(d);
 
 /** Các cột của biểu đồ: theo giờ (24 giờ) hoặc theo ngày, kể cả mốc không có lần gọi nào. */
-function buckets(data: UsageSummary) {
+function buckets(data: UsageSummary, loc: string) {
   if (data.hours) {
     const byHour = new Map(data.by_day.map((r) => [r.hour, r]));
     const start = new Date(`${data.since.replace(" ", "T")}:00:00`);
@@ -602,7 +604,7 @@ function buckets(data: UsageSummary) {
       d.setHours(start.getHours() + i);
       const key = `${dayKey(d)} ${pad(d.getHours())}`;
       const row = byHour.get(key);
-      return { key, label: `${pad(d.getHours())}:00`, title: `${pad(d.getHours())}:00 ${d.getDate()}/${d.getMonth() + 1}`, cost: row?.cost_usd ?? 0, calls: row?.calls ?? 0 };
+      return { key, label: `${pad(d.getHours())}:00`, title: `${pad(d.getHours())}:00 ${shortDate(d, loc)}`, cost: row?.cost_usd ?? 0, calls: row?.calls ?? 0 };
     });
   }
   const byDay = new Map(data.by_day.map((r) => [r.day, r]));
@@ -612,21 +614,21 @@ function buckets(data: UsageSummary) {
     d.setDate(start.getDate() + i);
     const key = dayKey(d);
     const row = byDay.get(key);
-    const label = `${d.getDate()}/${d.getMonth() + 1}`;
+    const label = shortDate(d, loc);
     return { key, label, title: label, cost: row?.cost_usd ?? 0, calls: row?.calls ?? 0 };
   });
 }
 
 /** Cột chi phí theo giờ / ngày (tự vẽ, không dùng thư viện biểu đồ). */
 function CostChart({ data }: { data: UsageSummary }) {
-  const all = buckets(data);
+  const all = buckets(data, locale());
   const max = Math.max(...all.map((d) => d.cost), 0.000001);
   const mid = all[Math.floor(all.length / 2)];
   return (
     <figure className="mt-6">
       <figcaption className="mb-2 text-xs text-fg-3">
         {data.hours
-          ? t("Chi phí theo giờ (rê chuột để xem chi tiết)")
+          ? t("Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)")
           : t("Chi phí theo ngày (rê chuột để xem chi tiết)")}
       </figcaption>
       <div className="flex h-32 items-end gap-[2px] rounded-xl border border-line bg-subtle/35 px-2 pt-3">

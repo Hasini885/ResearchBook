@@ -1625,5 +1625,6 @@
   "other": "« {title} » et tout son contenu ({n} sources, discussions et notes) seront définitivement supprimés, sans possibilité de récupération. Pour en garder une copie, utilisez d'abord « Exporter en .zip »."
  },
   "Notebook khác ({n})": "Autres carnets ({n})",
-  "Tổng chi phí của {n} notebook còn lại": "Coût total des {n} carnets restants"
+  "Tổng chi phí của {n} notebook còn lại": "Coût total des {n} carnets restants",
+  "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Coût par heure (heure du Vietnam, GMT+7 ; survolez pour les détails)"
 }

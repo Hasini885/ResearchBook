@@ -1619,5 +1619,6 @@
   "other": "“{title}” and everything in it ({n} sources, chats and notes) will be permanently deleted and can't be recovered. To keep a copy, use “Export .zip” first."
  },
   "Notebook khác ({n})": "Other notebooks ({n})",
-  "Tổng chi phí của {n} notebook còn lại": "Total cost of the remaining {n} notebooks"
+  "Tổng chi phí của {n} notebook còn lại": "Total cost of the remaining {n} notebooks",
+  "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Hourly cost (Vietnam time, GMT+7; hover for details)"
 }
