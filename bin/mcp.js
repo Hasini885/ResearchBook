@@ -677,7 +677,7 @@ const TOOLS = [
         source_ids: {
           type: "array",
           items: { type: "string" },
-          description: "Only search these sources (requires notebook).",
+          description: "Only search these sources (requires notebook). Sources that are turned off are never searched.",
         },
       },
       required: ["query"],
@@ -696,10 +696,15 @@ const TOOLS = [
       };
       let chunks;
       let label;
+      let off = [];
       let retrievers = [];
       let failedNotebooks = [];
       if (notebook) {
         const nb = await resolveNotebook(ctx, notebook);
+        if (Array.isArray(source_ids) && source_ids.length) {
+          const all = await api(ctx, "GET", `/api/notebooks/${enc(nb.id)}/sources`);
+          off = all.filter((s) => !s.enabled && source_ids.includes(s.id)).map(({ id, title }) => ({ id, title }));
+        }
         const r = await searchOne(nb, k);
         chunks = r.chunks;
         retrievers = r.retrievers;
@@ -731,14 +736,22 @@ const TOOLS = [
       const failNote = failedNotebooks.length
         ? `\n\nLưu ý: Không tìm được trong ${failedNotebooks.length} notebook: ${failedNotebooks.map((f) => `"${f.title}"`).join(", ")}.`
         : "";
-      if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label}.${failNote}`, data };
+      let offNote = "";
+      if (off.length) {
+        data.disabled_sources = off;
+        offNote = `Nguồn đang tắt nên không được tìm: ${off.map((s) => `"${s.title}" (${s.id})`).join(", ")}. `
+          + "Hỏi người dùng có muốn bật lại không (ô chọn ở cột Nguồn, hoặc update_source với enabled=true).";
+        if (off.length === new Set(source_ids).size) return { text: `${label}: chưa tìm gì cả. ${offNote}`, data };
+        offNote = `\n\nLưu ý: ${offNote}`;
+      }
+      if (!chunks.length) return { text: `Không tìm thấy đoạn nào khớp trong ${label}.${offNote}${failNote}`, data };
       const parts = chunks.map((c, i) => {
         const where = [c.source_title, pageText(c.page, c.page_end), c.heading].filter(Boolean).join(" · ");
         const nbPart = notebook ? "" : `notebook "${c.notebook_title}", `;
         return `[${i + 1}] ${where}\n(${nbPart}source_id ${c.source_id}, chunk_id ${c.chunk_id})\n${c.content}`;
       });
       return {
-        text: `${label} - ${chunks.length} đoạn (tìm bằng: ${retrievers.join(", ")}):\n\n${parts.join("\n\n---\n\n")}${failNote}`,
+        text: `${label} - ${chunks.length} đoạn (tìm bằng: ${retrievers.join(", ")}):\n\n${parts.join("\n\n---\n\n")}${offNote}${failNote}`,
         data,
       };
     },
@@ -1270,7 +1283,7 @@ const TOOLS = [
     name: "update_source",
     title: "Rename a source or turn it on/off",
     description:
-      "Rename a source, or turn it off/on. Turned-off sources stay in the notebook but ResearchBook's chat and Studio ignore them (search_notebook can still find them with source_ids).",
+      "Rename a source, or turn it off/on. Turned-off sources stay in the notebook but chat, search and Studio leave them out (only create_studio_note can still use one, when source_ids names it).",
     inputSchema: {
       type: "object",
       properties: {
