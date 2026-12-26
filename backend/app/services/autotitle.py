@@ -131,7 +131,7 @@ def _worker(notebook_id: str, source_title: str, text: str) -> None:
                     (new_title, now_iso(), notebook_id, UNTITLED_NOTEBOOK),
                 )
                 if cur.rowcount:
-                    log.info("Đã tự đặt tên notebook %s -> %r", notebook_id, new_title)
+                    log.info("Đã tự đặt tên notebook %s", notebook_id)
         finally:
             conn.close()
     except Exception:  # noqa: BLE001

@@ -6,7 +6,7 @@ import logging
 import os
 from pathlib import Path
 
-from app.services import report
+from app.services import autotitle, report
 
 
 def test_redact_known_key_shapes_and_values():
@@ -44,4 +44,31 @@ def test_report_has_sections_but_no_document_content(client):
             assert private not in body, private
     finally:
         os.environ["XAI_API_KEY"] = ""
+        client.delete(f"/api/notebooks/{nid}")
+
+
+def test_report_leaves_out_automatic_notebook_names(client, monkeypatch, tmp_path):
+    async def fake_title(*_args):
+        return "Bệnh án Nguyễn Văn Mẫu"
+
+    # Dòng nhật ký của bản cũ: tên có dấu nháy đơn thì repr() đổi sang dấu nháy kép.
+    old_log = tmp_path / "logs" / "researchbook.log"
+    old_log.parent.mkdir()
+    old_log.write_text(
+        "2026-12-20 10:00:00 INFO researchbook.autotitle: Đã tự đặt tên notebook nb1 -> 'Hồ sơ vay của Trần Văn Cũ'\n"
+        "2026-12-20 10:00:01 INFO researchbook.autotitle: Đã tự đặt tên notebook nb2 -> \"John Sample's divorce\"\n"
+        "2026-12-20 10:00:02 INFO researchbook.test: dòng sau vẫn còn\n", encoding="utf-8")
+    monkeypatch.setattr(report, "HOME_DIR", tmp_path)
+    monkeypatch.setattr(autotitle, "_generate_title_async", fake_title)
+    nid = client.post("/api/notebooks", json={"title": autotitle.UNTITLED_NOTEBOOK}).json()["id"]
+    try:
+        autotitle._worker(nid, "benh-an.pdf", "Nội dung")
+        assert client.get(f"/api/notebooks/{nid}").json()["title"] == "Bệnh án Nguyễn Văn Mẫu"
+        body = client.get("/api/system/report").text
+        for name in ("Nguyễn Văn Mẫu", "Trần Văn Cũ", "John Sample"):
+            assert name not in body, name
+        for kept in (f"Đã tự đặt tên notebook {nid}", "Đã tự đặt tên notebook nb1", "Đã tự đặt tên notebook nb2",
+                     "dòng sau vẫn còn"):
+            assert kept in body, kept
+    finally:
         client.delete(f"/api/notebooks/{nid}")
