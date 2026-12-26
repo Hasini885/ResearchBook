@@ -114,15 +114,25 @@ export default function SourcesPanel({
   const [chosenView, setChosenView] = useState<ViewMode | null>(() => readLocal(viewKey) as ViewMode | null);
   const [creatingFolder, setCreatingFolder] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const viewingRef = useRef(viewing);
+  const onViewRef = useRef(onView);
+  viewingRef.current = viewing;
+  onViewRef.current = onView;
 
   // Phím "/" và A / Alt+A trong notebook (components/common/Shortcuts.tsx). Đợi một nhịp: cột Nguồn có thể vừa
-  // được mở ra (đang thu gọn / đang ở tab khác trên điện thoại).
+  // được mở ra (đang thu gọn / đang ở tab khác trên điện thoại) hoặc đang thoát khỏi SourceViewer.
   useEffect(() => {
-    const focus = () => window.setTimeout(() => searchRef.current?.focus(), 80);
+    let timer = 0;
+    const focus = () => {
+      if (viewingRef.current) onViewRef.current(null);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => searchRef.current?.focus(), 80);
+    };
     const add = () => setAdding(true);
     window.addEventListener(EV_FOCUS_SOURCE_SEARCH, focus);
     window.addEventListener(EV_ADD_SOURCE, add);
     return () => {
+      window.clearTimeout(timer);
       window.removeEventListener(EV_FOCUS_SOURCE_SEARCH, focus);
       window.removeEventListener(EV_ADD_SOURCE, add);
     };
@@ -215,7 +225,12 @@ export default function SourcesPanel({
   }, [folderList]);
 
   if (viewing) {
-    return <SourceViewer sourceId={viewing} highlight={highlight} onBack={() => onView(null)} />;
+    return (
+      <>
+        <SourceViewer sourceId={viewing} highlight={highlight} onBack={() => onView(null)} />
+        <AddSourceDialog notebookId={notebookId} open={adding} onClose={() => setAdding(false)} />
+      </>
+    );
   }
 
   const rowProps = (s: Source, from: string | null) => ({
