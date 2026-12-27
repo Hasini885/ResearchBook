@@ -37,7 +37,7 @@ export const QUIZ_COUNT = /#{2,4}\s*(?:Câu|Question|Pregunta|Frage|Aufgabe|Q|�
  * (nhóm 1 = chữ cái). The letter must stand alone; \b would also end it before "ò" in "Đáp án còn lại…".
  */
 export const QUIZ_ANSWER =
-  /^\*{0,2}(?:Đáp án(?: đúng)?|(?:Correct |Right )?Answer|(?:Bonne )?R[ée]ponse(?: correcte)?|(?:正确)?答案|Respuesta(?: correcta)?|(?:Richtige |Korrekte )?Antwort|L[öo]sung)\s*[:：]?\*{0,2}\s*[:：]?\s*\*{0,2}([A-F])(?![\p{Script=Latin}\p{M}\p{N}])/iu;
+  /^\*{0,2}(?:Đáp án(?: đúng)?|(?:Correct |Right )?Answer|(?:Bonne )?R[ée]ponse(?: correcte)?|(?:正确)?答案|Respuesta(?: correcta)?|(?:Richtige |Korrekte )?Antwort|L[öo]sung)\s*[:：]?\*{0,2}\s*[:：]?\s*\*{0,2}([A-F])(?![0-9A-Za-z_\u00C0-\u024F\u0300-\u036F\u1E00-\u1EFF])/i;
 
 /**
  * Dòng giải thích: "**Giải thích:** …", "**Explanation:** …", "**Explication :** …", "**解析：** …", "**Explicación:** …",
