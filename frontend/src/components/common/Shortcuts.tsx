@@ -9,6 +9,7 @@ import {
   fire,
   isTyping,
 } from "../../lib/shortcuts";
+import { useSettingsFrom } from "./SettingsLink";
 import { Dialog } from "./ui";
 import { N, t } from "../../i18n";
 
@@ -52,6 +53,7 @@ const GROUPS: { title: string; items: [string[], string][] }[] = [
 export function GlobalShortcuts() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { from } = useSettingsFrom();
   const [help, setHelp] = useState(false);
 
   useEffect(() => {
@@ -70,7 +72,11 @@ export function GlobalShortcuts() {
         fn();
       };
 
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === ",") return run(() => navigate("/settings"));
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === ",") {
+        return run(() => {
+          if (!path.startsWith("/settings")) navigate("/settings", { state: { from } });
+        });
+      }
       if (e.key === "?" && !isTyping(e.target) && !dialogOpen) return run(() => setHelp(true));
       if (onHome && ((free && key === "n") || (alt && e.code === "KeyN") || ((e.ctrlKey || e.metaKey) && !e.altKey && key === "n"))) {
         return run(() => fire(EV_NEW_NOTEBOOK));
@@ -85,7 +91,7 @@ export function GlobalShortcuts() {
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [location.pathname, navigate]);
+  }, [location.pathname, from, navigate]);
 
   return (
     <Dialog open={help} onClose={() => setHelp(false)} title={t("Phím tắt")}>

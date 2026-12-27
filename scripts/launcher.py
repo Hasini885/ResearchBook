@@ -23,6 +23,7 @@ Ngôn ngữ thông báo: biến RESEARCHBOOK_LANG (vi, en, fr, zh, es, de; rsboo
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -245,11 +246,15 @@ def _newest_mtime(paths: list[Path]) -> float:
     return newest
 
 
+# Phải giống danh sách trong backend/app/services/system.py: tệp chỉ có ở đó thì ứng dụng báo có bản mới mãi.
+_FRONTEND_INPUTS = ("src", "public", "index.html", "package.json", "package-lock.json", "vite.config.ts")
+
+
 def frontend_needs_build() -> bool:
     index = FRONTEND / "dist" / "index.html"
     if not index.exists():
         return True
-    inputs = [FRONTEND / n for n in ("src", "public", "index.html", "package.json", "vite.config.ts")]
+    inputs = [FRONTEND / n for n in _FRONTEND_INPUTS]
     inputs += list(FRONTEND.glob("tsconfig*.json"))
     return _newest_mtime(inputs) > index.stat().st_mtime
 
@@ -277,12 +282,27 @@ def clear_run_info() -> None:
 
 
 def port_free(host: str, port: int) -> bool:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        try:
+    """False nếu chương trình khác đang dùng cổng; lỗi khác (vd. HOST không có thật) thì báo lý do rồi thoát."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET  # như uvicorn
+    try:
+        # Mở được cổng chưa chắc là cổng trống: Windows cho mở 127.0.0.1:8000 dù chương trình khác đang nghe
+        # cổng 8000 ở mọi địa chỉ. Vì vậy thử kết nối trước.
+        with socket.socket(family, socket.SOCK_STREAM) as s:
+            s.settimeout(0.5)
+            if s.connect_ex(({"0.0.0.0": "127.0.0.1", "::": "::1"}.get(host, host), port)) == 0:
+                return False
+        with socket.socket(family, socket.SOCK_STREAM) as s:
+            if not IS_WIN:
+                # Như máy chủ: dùng lại được cổng khi kết nối cũ còn ở TIME_WAIT. Trên Windows tuỳ chọn này
+                # lại cho mở cả cổng đang có chương trình khác nghe.
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             s.bind((host, port))
             return True
-        except OSError:
+    except OSError as e:
+        # Windows báo EACCES khi cổng bị chương trình khác giữ riêng hoặc hệ thống dành sẵn.
+        if e.errno == errno.EADDRINUSE or (IS_WIN and e.errno == errno.EACCES):
             return False
+        fail(tr("Không mở được cổng {port} trên {host}: {error}", port=port, host=host, error=e))
 
 
 def read_control(path: Path) -> str | None:
@@ -640,6 +660,13 @@ MESSAGES: dict[str, dict[str, str]] = {
               "Cierra ese programa o cambia PORT ({where}).",
         "de": "Port {port} wird bereits verwendet (ResearchBook läuft vielleicht in einem anderen Fenster). "
               "Schließe dieses Programm oder ändere PORT ({where}).",
+    },
+    "Không mở được cổng {port} trên {host}: {error}": {
+        "en": "Could not open port {port} on {host}: {error}",
+        "fr": "Impossible d'ouvrir le port {port} sur {host} : {error}",
+        "zh": "无法在 {host} 上打开端口 {port}：{error}",
+        "es": "No se pudo abrir el puerto {port} en {host}: {error}",
+        "de": "Port {port} auf {host} konnte nicht geöffnet werden: {error}",
     },
     "Cổng {port} (Vite) đang được dùng.": {
         "en": "Port {port} (Vite) is in use.",

@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ..chat.citation_check import load_page_labels, page_range_label
 from ..db import get_db
 from ..i18n import tr
 from ..retrieval import retrieve
@@ -37,7 +38,11 @@ def retrieve_endpoint(
         source_ids=body.source_ids,
         **(_local_only(db, notebook_id) if body.local_only else {}),
     )
-    return RetrieveResponse(**asdict(result))
+    labels = load_page_labels(db, {c.source_id for c in result.chunks})
+    data = asdict(result)
+    for c in data["chunks"]:
+        c["page_label"] = page_range_label(c["page"], c["page_end"], labels.get(c["source_id"]))
+    return RetrieveResponse(**data)
 
 
 PER_NOTEBOOK_TOP_K = 10
@@ -61,8 +66,6 @@ class GlobalSearch:
 
 
 def global_search(db: sqlite3.Connection, query: str, per_notebook: int) -> GlobalSearch:
-    from ..chat.citation_check import load_page_labels, page_range_label
-
     notebooks = db.execute(
         "SELECT id, title, emoji, password_hash IS NOT NULL AS locked FROM notebooks ORDER BY updated_at DESC"
     ).fetchall()

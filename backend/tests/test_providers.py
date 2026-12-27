@@ -373,6 +373,61 @@ def test_gemini_http_errors(status, err, code):
     assert e.error.code == code
 
 
+def gemini_limit_error(*quota_ids, wait="38s"):
+    return {"error": {
+        "code": 429,
+        "message": "You exceeded your current quota, please check your plan and billing details. For more information on this "
+                   "error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. \n* Quota exceeded for metric: "
+                   "generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-x\n"
+                   "Please retry in 38.922534355s.",
+        "status": "RESOURCE_EXHAUSTED",
+        "details": [
+            {"@type": "type.googleapis.com/google.rpc.QuotaFailure", "violations": [
+                {"quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests", "quotaId": q,
+                 "quotaDimensions": {"location": "global", "model": "gemini-x"}, "quotaValue": "15"} for q in quota_ids]},
+            {"@type": "type.googleapis.com/google.rpc.RetryInfo", "retryDelay": wait},
+        ],
+    }}
+
+
+@pytest.mark.parametrize(
+    "quota_ids, code",
+    [
+        (["GenerateRequestsPerMinutePerProjectPerModel-FreeTier"], "rate_limit"),
+        (["GenerateContentInputTokensPerModelPerMinute-FreeTier"], "rate_limit"),
+        (["GenerateRequestsPerDayPerProjectPerModel-FreeTier"], "quota"),
+        (["GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "GenerateRequestsPerDayPerProjectPerModel-FreeTier"], "quota"),
+        ([], "quota"),  # thiếu quotaId: dựa vào lời báo lỗi
+    ],
+)
+def test_gemini_limit_per_minute_is_not_the_daily_quota(quota_ids, code):
+    calls = []
+
+    def handler(request):
+        calls.append(1)
+        return httpx.Response(429, json=gemini_limit_error(*quota_ids))
+
+    assert only_error(collect(make(GeminiProvider, handler))).error.code == code
+    assert len(calls) == 1
+
+
+def test_gemini_limit_per_minute_waits_and_answers(monkeypatch):
+    import app.providers.base as base
+    waits = []
+
+    async def fake_sleep(s):
+        waits.append(s)
+
+    monkeypatch.setattr(base.asyncio, "sleep", fake_sleep)
+    answers = [
+        httpx.Response(429, json=gemini_limit_error("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", wait="7s")),
+        httpx.Response(200, content=sse_body(GEMINI_OK)),
+    ]
+    events = collect(make(GeminiProvider, lambda r: answers.pop(0)))
+    assert waits == [7.0]
+    assert text_of(events) == "Thăng Long [3]"
+
+
 def test_gemini_unavailable_retry_uses_retry_info(monkeypatch):
     import app.providers.base as base
     waits = []

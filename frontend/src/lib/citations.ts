@@ -17,7 +17,7 @@ const RUN_RE = new RegExp(
 const ONE_RE = new RegExp(`${OPEN}([\\d.]+)${CLOSE}`, "g");
 /** Từ chừng này trích dẫn liền nhau trở lên thì gộp thành một chip gọn (bấm để xem từng cái). */
 export const GROUP_MIN = 4;
-const MAX_RANGE = 60;
+const MAX_RANGE = 20;
 
 interface MarkdownNode {
   type: string;
@@ -47,14 +47,18 @@ function outsideCode(markdown: string, transform: (part: string) => string): str
   return result + transform(markdown.slice(offset));
 }
 
-function parseInner(inner: string): number[] {
+function parseInner(inner: string): number[] | null {
   const nums: number[] = [];
   for (const part of inner.split(/[,;]/)) {
     const range = part.trim().match(/^(\d+)\s*[-–]\s*(\d+)$/);
     if (range) {
       const [a, b] = [Number(range[1]), Number(range[2])];
-      for (let n = a; n <= b && n - a <= MAX_RANGE; n++) nums.push(n);
-    } else if (part.trim()) nums.push(Number(part.trim()));
+      if (b < a || b - a > MAX_RANGE) return null;
+      for (let n = a; n <= b; n++) nums.push(n);
+    } else {
+      if (!/^\d+$/.test(part.trim())) return null;
+      nums.push(Number(part));
+    }
   }
   return nums;
 }
@@ -101,6 +105,7 @@ function markCitations(text: string, valid: Set<number>, dropMissing: boolean, f
     if (MATH_BEFORE.test(all.slice(Math.max(0, offset - 16), offset))) return whole;
     const group = (inner.match(/\d{1,3}/g) ?? []).length > 1;
     const nums = parseInner(inner);
+    if (nums === null) return whole;
     const ok = nums.filter((n) => valid.has(n));
     if (group && ok.length !== nums.length) return whole; // không phải trích dẫn: giữ nguyên chữ
     if (!ok.length) return valid.size || dropMissing ? "" : whole;

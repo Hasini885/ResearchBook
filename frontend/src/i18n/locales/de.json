@@ -46,6 +46,7 @@
  "AI viết kịch bản nói từ các nguồn đã chọn, rồi Gemini đọc thành giọng nói (thường 1-3 phút).": "Die KI schreibt aus den ausgewählten Quellen ein Sprechskript, das Gemini dann vorliest (meist 1–3 Minuten).",
  "AI vẽ sơ đồ nhánh từ nguồn, xoay quanh chủ đề bạn mô tả.": "Die KI erstellt aus deinen Quellen eine verzweigte Karte rund um das Thema, das du beschreibst.",
  "AI đang đọc hiểu nguồn…": "KI liest deine Quellen…",
+ "AI đang đọc nguồn bằng bộ khác…": "KI liest mit einer anderen Engine…",
  "AI đã đọc hiểu xong nguồn": "KI hat deine Quellen gelesen",
  "AI đã đọc toàn bộ {n} nguồn để trả lời": {
   "one": "Für die Antwort hat die KI {n} Quelle vollständig gelesen",
@@ -162,7 +163,6 @@
  "Chat": "Chat",
  "Chi phí & sao lưu": "Kosten & Backup",
  "Chi phí & sao lưu||tab": "Kosten & Backup",
- "Chi phí theo giờ (rê chuột để xem chi tiết)": "Kosten pro Stunde (für Details mit der Maus darüberfahren)",
  "Chi phí theo ngày (rê chuột để xem chi tiết)": "Kosten pro Tag (für Details mit der Maus darüberfahren)",
  "Chi phí ước tính": "Geschätzte Kosten",
  "Chi phí, dung lượng, sao lưu và vài cách dùng nhanh hơn.": "Kosten, Speicherplatz, Backups und ein paar Tricks für schnelleres Arbeiten.",
@@ -555,6 +555,7 @@
  "Không tải được danh sách nguồn. {error}": "Die Quellenliste konnte nicht geladen werden. {error}",
  "Không tải được danh sách sao lưu: {error}": "Die Backup-Liste konnte nicht geladen werden: {error}",
  "Không tải được ghi chú. {error}": "Die Notizen konnten nicht geladen werden. {error}",
+ "Không tải được trạng thái đọc hiểu nguồn": "Lesestatus konnte nicht geladen werden",
  "Không tải được tuỳ chọn.": "Die Optionen konnten nicht geladen werden.",
  "Không vẽ được sơ đồ này, hiện mã gốc.": "Dieses Diagramm konnte nicht dargestellt werden – stattdessen wird der Code angezeigt.",
  "Không đăng nhập được. Hãy thử lại.": "Anmeldung fehlgeschlagen. Bitte versuche es erneut.",
@@ -1617,5 +1618,11 @@
  "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": {
   "one": "„{title}“ und alles darin ({n} Quelle, Chats und Notizen) werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Wenn du eine Kopie behalten willst, nutze vorher „Als .zip exportieren“.",
   "other": "„{title}“ und alles darin ({n} Quellen, Chats und Notizen) werden dauerhaft gelöscht und können nicht wiederhergestellt werden. Wenn du eine Kopie behalten willst, nutze vorher „Als .zip exportieren“."
- }
+ },
+ "Notebook khác ({n})": "Weitere Notebooks ({n})",
+ "Tổng chi phí của {n} notebook còn lại": {
+  "one": "Gesamtkosten des übrigen {n} Notebooks",
+  "other": "Gesamtkosten der übrigen {n} Notebooks"
+ },
+ "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Stündliche Kosten (Vietnam-Zeit, GMT+7; für Details darüberfahren)"
 }

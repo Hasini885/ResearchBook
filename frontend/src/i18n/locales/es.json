@@ -46,6 +46,7 @@
  "AI viết kịch bản nói từ các nguồn đã chọn, rồi Gemini đọc thành giọng nói (thường 1-3 phút).": "La IA escribe un guion hablado a partir de las fuentes seleccionadas y luego Gemini lo lee en voz alta (normalmente 1-3 minutos).",
  "AI vẽ sơ đồ nhánh từ nguồn, xoay quanh chủ đề bạn mô tả.": "La IA dibuja un mapa ramificado a partir de las fuentes, en torno al tema que describas.",
  "AI đang đọc hiểu nguồn…": "La IA está leyendo tus fuentes…",
+ "AI đang đọc nguồn bằng bộ khác…": "La IA está leyendo con otro motor…",
  "AI đã đọc hiểu xong nguồn": "La IA ha terminado de leer tus fuentes",
  "AI đã đọc toàn bộ {n} nguồn để trả lời": {
   "one": "La IA leyó completa {n} fuente para responder",
@@ -165,7 +166,6 @@
  "Chat": "Chat",
  "Chi phí & sao lưu": "Costes y copia de seguridad",
  "Chi phí & sao lưu||tab": "Costes y copias",
- "Chi phí theo giờ (rê chuột để xem chi tiết)": "Coste por hora (pasa el ratón para ver el detalle)",
  "Chi phí theo ngày (rê chuột để xem chi tiết)": "Coste por día (pasa el ratón para ver el detalle)",
  "Chi phí ước tính": "Costes estimados",
  "Chi phí, dung lượng, sao lưu và vài cách dùng nhanh hơn.": "Costes, almacenamiento, copias de seguridad y algunos trucos para ir más rápido.",
@@ -558,6 +558,7 @@
  "Không tải được danh sách nguồn. {error}": "No se pudo cargar la lista de fuentes. {error}",
  "Không tải được danh sách sao lưu: {error}": "No se pudo cargar la lista de copias de seguridad: {error}",
  "Không tải được ghi chú. {error}": "No se pudieron cargar las notas. {error}",
+ "Không tải được trạng thái đọc hiểu nguồn": "No se pudo cargar el estado de lectura",
  "Không tải được tuỳ chọn.": "No se pudieron cargar las opciones.",
  "Không vẽ được sơ đồ này, hiện mã gốc.": "No se pudo dibujar este diagrama; se muestra el código.",
  "Không đăng nhập được. Hãy thử lại.": "No se pudo iniciar sesión. Inténtalo de nuevo.",
@@ -1623,5 +1624,11 @@
  "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": {
   "one": "«{title}» y todo su contenido ({n} fuente, chats y notas) se eliminarán para siempre y no se podrán recuperar. Si quieres conservar una copia, usa antes «Exportar .zip».",
   "other": "«{title}» y todo su contenido ({n} fuentes, chats y notas) se eliminarán para siempre y no se podrán recuperar. Si quieres conservar una copia, usa antes «Exportar .zip»."
- }
+ },
+ "Notebook khác ({n})": "Otros cuadernos ({n})",
+ "Tổng chi phí của {n} notebook còn lại": {
+  "one": "Coste total del {n} cuaderno restante",
+  "other": "Coste total de los {n} cuadernos restantes"
+ },
+ "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "Coste por hora (hora de Vietnam, GMT+7; pasa el cursor para ver detalles)"
 }

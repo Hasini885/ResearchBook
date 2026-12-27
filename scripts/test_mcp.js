@@ -15,6 +15,8 @@ const NOTEBOOKS = [
   { id: "nb2", title: "Lịch sử Việt Nam", source_count: 0, updated_at: "x" },
   { id: "nb3", title: "Lịch sử thế giới", source_count: 0, updated_at: "x" },
   { id: "nb4", title: "Nhật ký riêng", source_count: 0, updated_at: "x", locked: true },
+  { id: "nb5", title: "Tài chính gia đình", source_count: 0, updated_at: "x" },
+  { id: "nb6", title: "用GPT学习中文", source_count: 0, updated_at: "x" },
 ];
 const SOURCE = { id: "s1", notebook_id: "nb1", title: "ok", type: "text", status: "ready", enabled: true, chunk_count: 1 };
 
@@ -29,6 +31,16 @@ function sse(res, events, delayMs = 0) {
   };
   next();
 }
+
+const NOTE_CITATIONS = [
+  { n: 1, chunk_id: 7, source_id: "s1", source_title: "Lịch sử cà phê", page: 3, page_end: 4, page_label: "iv–v", quote: "x" },
+  { n: 2, chunk_id: 9, source_id: "s2", source_title: "Ghi chép", page: null, page_end: null, page_label: null, quote: "y" },
+];
+
+/** Đoạn của một PDF có số trang riêng: trang 1 đến 3 của tệp là "iv", "12" và "13". */
+const LABELLED_CHUNK = {
+  chunk_id: 7, source_id: "s1", source_title: "Sách", page: 1, page_end: 3, page_label: "iv–13", heading: null, content: "Nội dung", score: 0.5,
+};
 
 function fakeBackend() {
   const srv = http.createServer((req, res) => {
@@ -49,12 +61,18 @@ function fakeBackend() {
         seen.patches.push({ url: u, body: JSON.parse(body.toString("utf8")) });
         if (u === "/api/notebooks/nb2") return send(200, { ...NOTEBOOKS[1], ...JSON.parse(body.toString("utf8")) });
         if (u === "/api/notes/n1") return send(200, { id: "n1", notebook_id: "nb1", title: "Ghi chú", content: "x" });
+        if (u === "/api/sources/s1") return send(200, SOURCE);
       }
+      if (u === "/api/chunks/7") return send(200, { ...LABELLED_CHUNK, id: 7 });
+      if (req.method === "POST" && u === "/api/notebooks/nb1/notes") return send(201, { id: "n8", notebook_id: "nb1", title: "Mới" });
+      if (["/api/notebooks/nb1/sources/text", "/api/notebooks/nb1/sources/url"].includes(u)) return send(201, SOURCE);
       if (u === "/api/health") return send(200, { status: "ok", version: "test", schema_version: 99 });
       if (u === "/api/budget") return send(200, { blocked: false });
       if (u === "/api/notebooks") return send(200, NOTEBOOKS);
-      if (["/api/notebooks/nb2/notes", "/api/notebooks/nb2/chat-sessions", "/api/notebooks/nb2/sources"].includes(u)) return send(200, []);
+      if (["/api/notebooks/nb2/notes", "/api/notebooks/nb2/chat-sessions", "/api/notebooks/nb2/sources", "/api/notebooks/nb5/sources", "/api/notebooks/nb6/sources"].includes(u)) return send(200, []);
       if (u === "/api/notes/n1") return send(200, { id: "n1", notebook_id: "nb1", kind: "manual", title: "Ghi chú", content: "Dòng đầu", updated_at: "x" });
+      if (u === "/api/notes/n9") return send(200, { id: "n9", notebook_id: "nb1", kind: "presentation", title: "Bản trình bày 6 trang chiếu", content: "# Deck\n\n## Trang 1\n- Ý [1]", updated_at: "x", citations: NOTE_CITATIONS.slice(0, 1) });
+      if (u === "/api/notes/n2") return send(200, { id: "n2", notebook_id: "nb1", kind: "report", title: "Cà phê", content: "Cà phê đến từ Ethiopia [1][2].", updated_at: "x", citations: NOTE_CITATIONS });
       if (u === "/api/notebooks/nb1/chat") {
         seen.chats.push(JSON.parse(body.toString("utf8")));
         return sse(res, [
@@ -73,12 +91,24 @@ function fakeBackend() {
           ["progress", { stage: "write", done: 0, total: 1, message: "Đang viết kết quả…" }],
           ["token", { text: "# Deck\n\n## Trang 1\n- Ý [1]" }],
           ["usage", { cost_usd: 0.002 }],
-          ["done", { note_id: "n9", note: { id: "n9", kind: "presentation", title: "Bản trình bày 6 trang chiếu", content: "# Deck\n\n## Trang 1\n- Ý [1]" } }],
+          ["done", { note_id: "n9", note: { id: "n9", kind: "presentation", title: "Bản trình bày 6 trang chiếu" } }],
         ]);
+      }
+      if (u === "/api/notebooks/nb3/sources") {
+        return send(200, [
+          { ...SOURCE, id: "s3", notebook_id: "nb3", title: "Cổ đại" },
+          { ...SOURCE, id: "s4", notebook_id: "nb3", title: "Trung đại", enabled: false },
+          { ...SOURCE, id: "s5", notebook_id: "nb3", title: "Hiện đại", enabled: false },
+        ]);
+      }
+      if (u === "/api/notebooks/nb3/retrieve") {
+        const { source_ids: ids = ["s3"] } = JSON.parse(body.toString("utf8"));
+        const chunk = { id: 7, chunk_id: 7, source_id: "s3", source_title: "Cổ đại", content: "Ai Cập", score: 1 };
+        return send(200, { retrievers: ["fts"], chunks: ids.includes("s3") ? [chunk] : [] });
       }
       if (u === "/api/notebooks/nb1/retrieve") {
         seen.retrieve.push(JSON.parse(body.toString("utf8")));
-        return send(200, { retrievers: ["fts"], chunks: [] });
+        return send(200, { retrievers: ["fts"], retrievers_skipped: { semantic: "model_error" }, chunks: seen.retrieve.at(-1).query === "so trang" ? [LABELLED_CHUNK] : [] });
       }
       if (u === "/api/notebooks/nb1/sources/upload") {
         seen.uploads += 1;
@@ -196,6 +226,11 @@ async function main() {
     ]);
     check("06 search_notebook (một notebook) gửi local_only", () => assert.strictEqual(seen.retrieve[0].local_only, true));
     check("06 search_notebook (mọi notebook) gửi local_only", () => assert.ok(seen.retrieve.length >= 2 && seen.retrieve.every((b) => b.local_only === true)));
+    check("133 search_notebook nêu cách tìm bị bỏ qua và lý do", () => {
+      assert.match(text(r[0]), /bỏ qua semantic: mô hình đọc hiểu gặp lỗi/);
+      assert.deepStrictEqual(r[0].result.structuredContent.retrievers_skipped, { semantic: "model_error" });
+      assert.match(text(r[1]), /bỏ qua semantic: mô hình đọc hiểu gặp lỗi/);
+    });
     check("07 từ chối tệp ngoài thư mục được phép", () => assert.match(text(r[2]), /ngoài các thư mục được phép/));
     check("07 từ chối thư mục ẩn (.ssh)", () => assert.match(text(r[3]), /thư mục ẩn/));
     check("07 từ chối đường dẫn ../ thoát ra ngoài", () => assert.match(text(r[4]), /ngoài các thư mục được phép/));
@@ -261,6 +296,32 @@ async function main() {
       assert.strictEqual(r13[3].result.structuredContent.kind, "presentation");
       assert.match(text(r13[3]), /## Trang 1/);
     });
+    const notes = await mcp(env, [call("read_note", { note_id: "n2" }), call("read_note", { note_id: "n1" })]);
+    check("192 read_note / create_studio_note: có danh sách nguồn của [1], [2]", () => {
+      const cites = [
+        { n: 1, chunk_id: 7, source_id: "s1", source_title: "Lịch sử cà phê", page: "iv–v" },
+        { n: 2, chunk_id: 9, source_id: "s2", source_title: "Ghi chép", page: null },
+      ];
+      assert.match(text(notes[0]), /Ethiopia \[1\]\[2\]\.\n\nNguồn:\n\[1\] Lịch sử cà phê, tr\. iv–v \(chunk_id 7\)\n\[2\] Ghi chép \(chunk_id 9\)$/);
+      assert.deepStrictEqual(notes[0].result.structuredContent, {
+        note_id: "n2", notebook_id: "nb1", kind: "report", title: "Cà phê", updated_at: "x", content: "Cà phê đến từ Ethiopia [1][2].", citations: cites,
+      });
+      assert.ok(!text(notes[1]).includes("Nguồn:"));
+      assert.strictEqual(notes[1].result.structuredContent.content, "Dòng đầu");
+      assert.deepStrictEqual(notes[1].result.structuredContent.citations, []);
+      assert.match(text(r13[3]), /\[1\] Lịch sử cà phê, tr\. iv–v \(chunk_id 7\)/);
+      assert.deepStrictEqual(r13[3].result.structuredContent.citations, cites.slice(0, 1));
+    });
+
+    const pages = await mcp(env, [
+      call("search_notebook", { query: "so trang", notebook: "nb1" }),
+      call("search_notebook", { query: "so trang" }),
+      call("get_chunk", { chunk_id: 7 }),
+    ]);
+    check("194 search_notebook và get_chunk ghi cùng một số trang", () => {
+      for (const r of pages) assert.match(text(r), /tr\. iv–13/);
+      for (const r of pages.slice(0, 2)) assert.strictEqual(r.result.structuredContent.chunks[0].page, "iv–13");
+    });
 
     const r6 = await mcp(env, [
       call("list_sources", { notebook: "lich su viet" }),
@@ -312,6 +373,27 @@ async function main() {
       // Các lệnh trong một lượt chạy song song: thứ tự hai lệnh DELETE không cố định.
       assert.deepStrictEqual([...seen.deletes].sort(), ["/api/notebooks/nb2", "/api/notes/n1"]);
     });
+    const off = await mcp(env, [["s4", "s5"], ["s3", "s4"], ["s3"], ["la"]].map((source_ids) =>
+      call("search_notebook", { notebook: "nb3", query: "Ai Cập", source_ids })));
+    check("143 mọi nguồn được chọn đang tắt: nói rõ là không tìm", () => {
+      assert.doesNotMatch(text(off[0]), /Không tìm thấy đoạn nào/);
+      assert.match(text(off[0]), /Nguồn đang tắt.*"Trung đại" \(s4\), "Hiện đại" \(s5\)/);
+      assert.deepStrictEqual(off[0].result.structuredContent.disabled_sources.map((s) => s.id), ["s4", "s5"]);
+      assert.deepStrictEqual(off[0].result.structuredContent.chunks, []);
+    });
+    check("143 một phần nguồn đang tắt: trả kết quả và nhắc nguồn bị bỏ qua", () => {
+      assert.match(text(off[1]), /Ai Cập[^]*Nguồn đang tắt.*"Trung đại" \(s4\)/);
+      assert.strictEqual(off[1].result.structuredContent.chunks.length, 1);
+      for (const r of off.slice(2)) assert.ok(!("disabled_sources" in r.result.structuredContent), text(r));
+      assert.match(text(off[3]), /Không tìm thấy đoạn nào/);
+    });
+    const named = await mcp(env, ["GPT", "chinh", "chính gia", "学习", "AI"].map((notebook) => call("list_sources", { notebook })));
+    check("191 một phần của tên: chỉ khớp từ đầu một từ, trừ chữ viết liền", () => {
+      assert.deepStrictEqual(named.slice(0, 4).map((r) => r.result.structuredContent.notebook.id), ["nb6", "nb5", "nb5", "nb6"]);
+      assert.strictEqual(named[4].result.structuredContent.error.code, "NOT_FOUND");
+      assert.match(text(named[4]), /Có phải: "Tài chính gia đình" \(nb5\)/);
+    });
+
     check("10 sửa notebook và nối thêm vào ghi chú", () => {
       assert.strictEqual(r8[2].result.structuredContent.status, "updated");
       // Hai lệnh sửa cũng chạy song song: tìm theo địa chỉ, không theo thứ tự.
@@ -395,6 +477,39 @@ async function main() {
       assert.ok(toml.includes('[mcp_servers.khac]\ncommand = "y"'));
       assert.ok(toml.startsWith('model = "x"'));
     });
+    const appData = process.platform === "win32"
+      ? homeEnv.APPDATA
+      : path.join(home, ...(process.platform === "darwin" ? ["Library", "Application Support"] : [".config"]));
+    const added = [
+      ["claude-desktop", path.join(appData, "Claude", "claude_desktop_config.json"), "mcpServers", { cwd: "/lam-viec" }],
+      ["cursor", cursorFile, "mcpServers", { disabled: true, autoApprove: ["list_notebooks"], envFile: ".env" }],
+      ["antigravity", agNew, "mcpServers", { disabledTools: ["delete_source"], disabled: false }],
+      ["vscode", path.join(appData, "Code", "User", "mcp.json"), "servers", { envFile: ".env", dev: { watch: "*.js" }, cwd: "/lam-viec" }],
+      ["gemini", path.join(home, ".gemini", "settings.json"), "mcpServers", { excludeTools: ["delete_source"], includeTools: ["read_note"], timeout: 9000, trust: false }],
+    ];
+    for (const [app, file, key, extra] of added) {
+      const first = runCli(["mcp", "install", app], homeEnv);
+      check(`12 mcp install ${app} giữ mọi thiết lập người dùng tự thêm (#193)`, () => {
+        assert.strictEqual(first.status, 0, first.stderr);
+        const cfg = JSON.parse(fs.readFileSync(file, "utf8"));
+        const installed = cfg[key].researchbook;
+        const mine = { ...extra, ...installed, env: { RESEARCHBOOK_MCP_READONLY: "1" } };
+        const save = (entry) => fs.writeFileSync(file, JSON.stringify({ ...cfg, [key]: { ...cfg[key], researchbook: entry } }));
+        const reinstall = () => {
+          const r = runCli(["mcp", "install", app], homeEnv);
+          assert.strictEqual(r.status, 0, r.stderr);
+          return [r.stdout, JSON.parse(fs.readFileSync(file, "utf8"))[key].researchbook];
+        };
+        save(mine);
+        const [same, kept] = reinstall();
+        assert.match(same, /đã có sẵn/);
+        assert.deepStrictEqual(kept, mine);
+        save({ ...mine, command: "cu", args: ["cu.js"] });
+        const [moved, updated] = reinstall();
+        assert.doesNotMatch(moved, /đã có sẵn/);
+        assert.deepStrictEqual(updated, mine);
+      });
+    }
     const badFile = path.join(home, ".gemini", "settings.json");
     fs.mkdirSync(path.dirname(badFile), { recursive: true });
     fs.writeFileSync(badFile, '{ // chú thích\n "a": 1 }');
@@ -402,6 +517,26 @@ async function main() {
     check("12 mcp install không ghi đè tệp JSON có chú thích", () => {
       assert.strictEqual(i4.status, 1);
       assert.strictEqual(fs.readFileSync(badFile, "utf8"), '{ // chú thích\n "a": 1 }');
+    });
+
+    const file = path.join(allowed, "191.txt");
+    fs.writeFileSync(file, "x");
+    const writes = await mcp(env, [
+      call("create_note", { notebook: "nb1", title: "Mới", content: "x" }),
+      call("add_file_source", { notebook: "nb1", path: file, wait_seconds: 0 }),
+      call("add_text_source", { notebook: "nb1", text: "x", wait_seconds: 0 }),
+      call("add_url_source", { notebook: "nb1", url: "https://example.com/", wait_seconds: 0 }),
+      call("create_studio_note", { notebook: "nb1", task: "summary" }),
+      call("ask_notebook", { notebook: "nb1", question: "x" }),
+      call("update_source", { source_id: "s1", enabled: true }),
+      call("update_note", { note_id: "n1", title: "x" }),
+      call("delete_source", { source_id: "s1" }),
+      call("delete_source", { source_id: "s1", confirm: true }),
+      call("delete_note", { note_id: "n1" }),
+      call("delete_note", { note_id: "n1", confirm: true }),
+    ]);
+    check("191 công cụ ghi trả về tên notebook", () => {
+      for (const r of writes) assert.strictEqual(r.result.structuredContent.notebook_title, "Sổ thử", text(r));
     });
 
     // Issue #38: search_notebook over all notebooks must not swallow errors

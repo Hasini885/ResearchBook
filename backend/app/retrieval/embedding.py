@@ -767,9 +767,11 @@ class EmbeddingRetriever:
     def __init__(self, embedder: Embedder | LocalEmbedder):
         self.embedder = embedder
         self.last_tokens = 0
+        self.skipped: str | None = None  # vì sao lần search() vừa rồi không tìm được (xem retrievers_skipped)
 
     def search(self, conn: sqlite3.Connection, query: str, scope: Scope, limit: int) -> list[Hit]:
         self.last_tokens = 0
+        self.skipped = None
         if not query.strip() or not scope.source_ids:
             return []
         marks = ",".join("?" for _ in scope.source_ids)
@@ -779,17 +781,21 @@ class EmbeddingRetriever:
             (self.embedder.key, *scope.source_ids),
         ).fetchall()
         if not rows:
+            self.skipped = "not_indexed"
             return []
         local = isinstance(self.embedder, LocalEmbedder) or self.embedder.provider == ONNX
         if local and not self.embedder.ready():
+            self.skipped = "model_not_ready"
             return []
         if not local and self._over_budget(conn):
             log.info("Đã chạm hạn mức chi tiêu: bỏ qua nhúng câu hỏi qua API, chỉ dùng từ khoá.")
+            self.skipped = "budget"
             return []
         try:
             [qv], self.last_tokens = self.embedder.embed([query], query=True)
         except (EmbeddingError, LocalEmbedError, OnnxError, httpx.HTTPError) as exc:
             log.warning("Không nhúng được câu hỏi, chỉ dùng từ khoá: %s", exc)
+            self.skipped = "model_error"
             return []
         if not local:
             self._record(scope.notebook_id)
@@ -887,7 +893,7 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     embedder = nb.reader
     total = choice.coverage(conn, notebook_id)[0] if settings.embedding_provider == "off" else nb.total
     out: dict = {"enabled": embedder is not None, "provider": None, "label": None, "total": total,
-                 "embedded": 0, "phase": "off", "downloaded": 0, "download_total": 0, "message": None,
+                 "embedded": 0, "phase": "off", "downloaded": 0, "download_total": 0, "message": None, "notice": None,
                  "embedding": nb.spec, "search_label": None}
     if nb.searcher is not None and (embedder is None or nb.searcher.key != embedder.key):
         out["search_label"] = choice.embedder_label(nb.searcher)
@@ -903,6 +909,7 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     out["label"] = choice.embedder_label(embedder)
     if nb.unavailable:
         out["message"] = tr("{reason} Sổ tay đang dùng {label} thay.", reason=nb.unavailable, label=out["label"])
+        out["notice"] = "fallback"
     if local and not local_embed.model_ready():
         st = local_embed.state()
         out.update(phase="error" if st["phase"] == "error" else "downloading", downloaded=st["downloaded"],
@@ -913,6 +920,7 @@ def index_status(conn: sqlite3.Connection, notebook_id: str) -> dict:
     err = last_error(notebook_id) if out["phase"] == "indexing" else None
     if err:
         out["message"] = tr("Chưa đọc tiếp được: {error} Sẽ tự thử lại sau.", error=err)
+        out["notice"] = "retry"
     return out
 
 

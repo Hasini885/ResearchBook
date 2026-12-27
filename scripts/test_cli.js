@@ -293,6 +293,28 @@ try {
     assert.strictEqual(ctx.isNetworkError("error: No download found for request: cpython-3.12-linux-riscv64-gnu"), false);
   });
 
+  check("report khi máy chủ không chạy: bỏ tên notebook trong nhật ký cũ", () => {
+    const user = path.join(tmp, "nguoi-dung");
+    const home = path.join(tmp, "bao-loi");
+    fs.mkdirSync(user);
+    assert.strictEqual(rsbook(home, ["lang", "vi"]).code, 0);
+    fs.mkdirSync(path.join(home, "logs"), { recursive: true });
+    fs.writeFileSync(path.join(home, "logs", "researchbook.log"), [
+      "INFO researchbook.autotitle: Đã tự đặt tên notebook nb1 -> 'Hồ sơ vay của Trần Văn Cũ'",
+      "INFO researchbook.autotitle: Đã tự đặt tên notebook nb2 -> \"John Sample's divorce\"",
+      "INFO researchbook.test: dòng sau vẫn còn", "",
+    ].join("\r\n"));
+    const r = spawnSync(process.execPath, [CLI, "report"], {
+      env: { ...process.env, RESEARCHBOOK_HOME: home, RSBOOK_LANG: "vi", HOME: user, USERPROFILE: user }, encoding: "utf8",
+    });
+    assert.strictEqual(r.status, 0, r.stderr);
+    const files = fs.readdirSync(user);
+    assert.strictEqual(files.length, 1);
+    const body = fs.readFileSync(path.join(user, files[0]), "utf8");
+    for (const name of ["Trần Văn Cũ", "John Sample"]) assert.ok(!body.includes(name), name);
+    for (const kept of ["đặt tên notebook nb1 -> [đã xoá]", "đặt tên notebook nb2 -> [đã xoá]", "dòng sau vẫn còn"]) assert.ok(body.includes(kept), kept);
+  });
+
   console.log(`\n${passed} kiểm tra đạt.`);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });

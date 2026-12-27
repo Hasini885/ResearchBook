@@ -109,6 +109,7 @@ _PATTERNS: list[tuple[re.Pattern[str], bool]] = [
     (re.compile(r"\b(?:xai|gsk|pa|jina|hf|ghp|gho|github_pat|nvapi)[_-][A-Za-z0-9_\-]{20,}"), False),
     (re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._\-]{8,}"), False),
     (_TICKET_PARAM, True),
+    (re.compile(r"(Đã tự đặt tên notebook \S+ -> ).*"), True),    # nhật ký của bản cũ có tên notebook
     (re.compile(r"(?i)((?:api[_-]?key|x-api-key|token|password|passwd|secret|authorization|cookie|session)"
                 r"[\"']?\s*[:=]\s*[\"']?)[^\s\"',;&]{6,}"), True),
 ]

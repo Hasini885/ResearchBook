@@ -46,6 +46,7 @@
  "AI viết kịch bản nói từ các nguồn đã chọn, rồi Gemini đọc thành giọng nói (thường 1-3 phút).": "AI 根据所选来源撰写口播文稿，再由 Gemini 朗读成语音（通常需要 1-3 分钟）。",
  "AI vẽ sơ đồ nhánh từ nguồn, xoay quanh chủ đề bạn mô tả.": "AI 根据来源绘制分支导图，围绕你描述的主题展开。",
  "AI đang đọc hiểu nguồn…": "AI 正在读取来源…",
+ "AI đang đọc nguồn bằng bộ khác…": "AI 正在用其他引擎读取来源…",
  "AI đã đọc hiểu xong nguồn": "AI 已读完全部来源",
  "AI đã đọc toàn bộ {n} nguồn để trả lời": "AI 通读了全部 {n} 个来源后作答",
  "AI đã đọc {chunks} đoạn liên quan nhất trong {n} nguồn để trả lời": "AI 阅读了 {n} 个来源中最相关的 {chunks} 个段落后作答",
@@ -141,7 +142,6 @@
  "Chat": "对话",
  "Chi phí & sao lưu": "费用与备份",
  "Chi phí & sao lưu||tab": "费用与备份",
- "Chi phí theo giờ (rê chuột để xem chi tiết)": "按小时统计的费用（鼠标悬停查看详情）",
  "Chi phí theo ngày (rê chuột để xem chi tiết)": "按天统计的费用（鼠标悬停查看详情）",
  "Chi phí ước tính": "预估费用",
  "Chi phí, dung lượng, sao lưu và vài cách dùng nhanh hơn.": "费用、存储、备份，以及一些提高效率的方法。",
@@ -525,6 +525,7 @@
  "Không tải được danh sách nguồn. {error}": "无法加载来源列表。{error}",
  "Không tải được danh sách sao lưu: {error}": "无法加载备份列表：{error}",
  "Không tải được ghi chú. {error}": "无法加载笔记。{error}",
+ "Không tải được trạng thái đọc hiểu nguồn": "无法加载读取状态",
  "Không tải được tuỳ chọn.": "无法加载选项。",
  "Không vẽ được sơ đồ này, hiện mã gốc.": "无法绘制此图，显示原始代码。",
  "Không đăng nhập được. Hãy thử lại.": "登录失败，请重试。",
@@ -1464,5 +1465,8 @@
  "Ứng dụng AI": "AI 应用",
  "Ứng dụng chỉ nhận kết nối mới khi được mở lại.": "应用重新打开后才会识别新连接。",
  "Ứng dụng khác": "其他应用",
- "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": "“{title}”及其中的全部内容（{n} 个来源、对话和笔记）将被永久删除，无法恢复。如需保留副本，请先“导出 .zip”。"
+ "“{title}” cùng toàn bộ {n} nguồn, cuộc trò chuyện và ghi chú bên trong sẽ bị xoá vĩnh viễn, không khôi phục được. Muốn giữ bản sao, hãy “Xuất .zip” trước.": "“{title}”及其中的全部内容（{n} 个来源、对话和笔记）将被永久删除，无法恢复。如需保留副本，请先“导出 .zip”。",
+ "Notebook khác ({n})": "其他笔记本（{n}）",
+ "Tổng chi phí của {n} notebook còn lại": "其余 {n} 个笔记本的总费用",
+ "Chi phí theo giờ (giờ Việt Nam GMT+7, rê chuột để xem chi tiết)": "每小时费用（越南时间 GMT+7，悬停查看详情）"
 }

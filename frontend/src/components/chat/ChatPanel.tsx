@@ -16,7 +16,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../../api/client";
 import { EV_FOCUS_CHAT } from "../../lib/shortcuts";
-import { keys, useChatSessions, useMessages, useSourceGate, useUpdateNotebook } from "../../api/hooks";
+import { keys, useChatSessions, useMessages, useSourceGate, useSources, useUpdateNotebook } from "../../api/hooks";
 import type {
   ChatMessage,
   ChatSession,
@@ -94,6 +94,25 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
   const messages = useMessages(notebookId, activeSession, !sessions.isPending);
   const ai = useAISelection(notebookId, "chat");
   const gate = useSourceGate(notebookId);
+  const sources = useSources(notebookId);
+  const enabledSourcesKey = (sources.data ?? [])
+    .filter((s) => s.enabled && s.status === "ready")
+    .map((s) => s.id)
+    .sort()
+    .join(",");
+  const sourcesSeen = useRef({ key: enabledSourcesKey, at: sources.dataUpdatedAt, unsaved: false });
+  const [sourcesSaved, setSourcesSaved] = useState(0);
+  useEffect(() => {
+    const seen = sourcesSeen.current;
+    const changed = seen.key !== enabledSourcesKey;
+    const saved = !changed && seen.unsaved && seen.at !== sources.dataUpdatedAt;
+    sourcesSeen.current = {
+      key: enabledSourcesKey,
+      at: sources.dataUpdatedAt,
+      unsaved: changed || (seen.unsaved && !saved),
+    };
+    if (saved) setSourcesSaved((n) => n + 1);
+  }, [enabledSourcesKey, sources.dataUpdatedAt]);
   const settingsFrom = useSettingsFrom();
   const draftKey = chatDraftKey(notebookId, activeSession);
   const [input, setInput] = useState(() => readChatDraft(draftKey));
@@ -150,7 +169,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
     bottomRef.current?.scrollIntoView({ block: "end" });
   };
 
-  // Ước lượng context khi đổi model / chế độ (chỉ hiện cảnh báo khi vượt ngưỡng hoặc chạm ngân sách).
+  // Ước lượng context khi đổi model / chế độ / danh sách nguồn đang bật (chỉ hiện cảnh báo khi vượt ngưỡng hoặc chạm ngân sách).
   useEffect(() => {
     if (!ai.model) return;
     let cancelled = false;
@@ -161,7 +180,7 @@ export default function ChatPanel({ notebook, notebookId, onCite, onOpenSources,
     return () => {
       cancelled = true;
     };
-  }, [notebookId, ai.model, mode, messages.data?.length, activeSession]);
+  }, [notebookId, ai.model, mode, messages.data?.length, activeSession, enabledSourcesKey, sourcesSaved]);
 
   // Có hội thoại: cuộn xuống tin mới nhất khi người dùng đang ở cuối. Chưa hỏi gì: giữ ở đầu để thấy biểu tượng, tên, mô tả.
   const hasConversation = (messages.data?.length ?? 0) > 0 || !!visibleLive;
