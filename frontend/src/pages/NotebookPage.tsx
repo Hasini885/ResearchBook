@@ -346,6 +346,16 @@ export default function NotebookPage() {
     setTab("sources");
   }, [toggleSources]);
 
+  const showPassage = useCallback(
+    (sourceId: string, start: number, end: number, pageLabel: string | null) => {
+      toggleSources(false);
+      setViewing(sourceId);
+      setHighlight({ sourceId, start, end, pageLabel, key: Date.now() });
+      setTab("sources");
+    },
+    [toggleSources],
+  );
+
   /** Bấm trích dẫn [n]: mở nguồn ở cột trái, cuộn và tô sáng đúng đoạn. */
   const onCite = useCallback(
     async (c: Citation) => {
@@ -370,12 +380,9 @@ export default function NotebookPage() {
           return;
         }
       }
-      toggleSources(false);
-      setViewing(c.source_id);
-      setHighlight({ sourceId: c.source_id, start, end, pageLabel, key: Date.now() });
-      setTab("sources");
+      showPassage(c.source_id, start, end, pageLabel);
     },
-    [toggleSources],
+    [showPassage],
   );
 
   const [params, setParams] = useSearchParams();
@@ -396,24 +403,10 @@ export default function NotebookPage() {
     api
       .getChunk(chunkId)
       .then((c) => {
-        if (c.notebook_id !== id) return;
-        void onCite({
-          n: 0,
-          chunk_id: c.id,
-          source_id: c.source_id,
-          source_title: "",
-          source_type: "",
-          page: c.page,
-          page_end: c.page_end,
-          page_label: c.page_label ?? null,
-          heading: c.heading,
-          char_start: c.char_start,
-          char_end: c.char_end,
-          quote: "",
-        });
+        if (c.notebook_id === id) showPassage(c.source_id, c.char_start, c.char_end, c.page_label);
       })
       .catch((e) => toast((e as Error).message, "error"));
-  }, [chunkParam, notebookReady, id, onCite, setParams]);
+  }, [chunkParam, notebookReady, id, showPassage, setParams]);
 
   if (notebook.isPending) return <Spinner />;
   if (notebook.isError) {
