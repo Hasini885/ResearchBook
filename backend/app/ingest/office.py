@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 import zipfile
+import zlib
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
 
@@ -118,7 +119,7 @@ def _smartart_texts(root) -> list[str]:
             text = " ".join(t for t in map(_para_text, points[pid].iterfind("dgm:t/a:p", NS)) if t)
             if text:
                 lines.append("- " + text)
-            stack.extend(c for _, c in sorted(children.get(pid, []), key=lambda x: x[0], reverse=True))
+            stack.extend(c for _, c in reversed(sorted(children.get(pid, []), key=lambda x: x[0])))
     return lines
 
 
@@ -150,6 +151,18 @@ def _shape_texts(root, smartart: Callable[[str], list[str]] | None = None) -> tu
     return title, lines
 
 
+def _read_smartart(z: zipfile.ZipFile, part: str | None) -> list[str]:
+    from lxml import etree
+
+    if not part:
+        return []
+    try:
+        root = _xml(z, part)
+    except (etree.XMLSyntaxError, zipfile.BadZipFile, zlib.error):
+        return []
+    return _smartart_texts(root) if root is not None else []
+
+
 def extract_pptx(path: Path) -> ExtractedDoc:
     with _open(path, "PowerPoint") as z:
         pres = _xml(z, "ppt/presentation.xml")
@@ -169,8 +182,7 @@ def extract_pptx(path: Path) -> ExtractedDoc:
             slide_rels = _rels(z, slide)
 
             def smartart(rid: str, slide_rels: dict[str, str] = slide_rels) -> list[str]:
-                data = _xml(z, slide_rels[rid]) if rid in slide_rels else None
-                return _smartart_texts(data) if data is not None else []
+                return _read_smartart(z, slide_rels.get(rid))
 
             title, lines = _shape_texts(root, smartart)
             notes_part = next((t for t in slide_rels.values() if "notesSlide" in t), None)
