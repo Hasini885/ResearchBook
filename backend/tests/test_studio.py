@@ -161,6 +161,40 @@ def test_wrapped_studio_response_keeps_saved_text_and_citations(
     assert citations[1] == citations[0]
 
 
+@pytest.mark.parametrize("language", ["markdown", "MD"])
+def test_wrapped_study_guide_preserves_code_and_citations(client, studio, nb, monkeypatch, language):
+    nid, sid = nb
+    body = ("## Loops\n\nA loop repeats a step [1].\n\n```python\n"
+            "for i in range(3):  # [99]\n    print(i)\n```\n\nMore text [1].")
+
+    async def response(prompt, n):
+        yield StreamEvent.token(f"```{language}\n{body}\n```")
+        yield StreamEvent.make_usage(Usage(input_tokens=100, output_tokens=20))
+
+    monkeypatch.setattr(studio, "_gen_for", response)
+    r, events = run(client, nid, "study_guide", topic="Loops")
+    assert r.status_code == 200 and events[-1][0] == "done", events
+    note_id = dict(events)["done"]["note_id"]
+    note = client.get(f"/api/notes/{note_id}").json()
+    assert note["content"] == body
+    assert [(cite["n"], cite["source_id"]) for cite in note["citations"]] == [(1, sid)]
+    assert not note["meta"].get("invalid_citations")
+    export = client.get(f"/api/notes/{note_id}/export.txt")
+    assert export.status_code == 200
+    assert "Loops\n-----" in export.text and "## Loops" not in export.text
+    assert "    print(i)" in export.text
+
+
+@pytest.mark.parametrize("content", [
+    "```markdown\n# First example\n```\n\n```python\nprint(1)\n```",
+    "```md\n## Unclosed example\n\n```python\nprint(1)\n```",
+])
+def test_unwrap_fence_keeps_ambiguous_blocks(content):
+    from app.studio.service import unwrap_fence
+
+    assert unwrap_fence(content) == content
+
+
 @pytest.mark.parametrize("content", [
     '```python\nprint("[1]")\n```',
     '```json\n{"values": [1]}\n```',
