@@ -215,17 +215,37 @@ async def _call(req: StudioRequest, messages: list[ChatMessage], usage: _Usage, 
 
 
 _FENCED = re.compile(r"^```(?P<language>[\w-]*)[ \t]*\n(?P<body>.*)\n```[ \t]*$", re.S)
+_INNER_FENCE = re.compile(r" {0,3}(`{3,})([^`]*)")
 
 def unwrap_fence(content: str, *, markdown_only: bool = False) -> str:
     """Model đôi khi bọc CẢ kết quả trong một khối mã (```markdown ... ```): bỏ lớp bọc để giao diện và bản xuất
     (.pptx, .docx) đọc đúng định dạng. Khối mã nằm GIỮA bài thì giữ nguyên.
     Với mẫu prompt, markdown_only giữ nguyên khối mã có ngôn ngữ lập trình."""
     m = _FENCED.match(content.strip())
-    if not m or "\n```" in m.group("body"):
+    if not m:
         return content
-    if markdown_only and m.group("language").lower() not in ("", "md", "markdown"):
+    language = m.group("language").lower()
+    body = m.group("body")
+    if language in ("md", "markdown"):
+        width = 0
+        for line in body.splitlines():
+            fence = _INNER_FENCE.fullmatch(line)
+            if not fence:
+                continue
+            ticks, info = fence.groups()
+            if width:
+                if not info.strip() and len(ticks) >= width:
+                    width = 0
+            elif info.strip():
+                width = len(ticks)
+            else:
+                # Hàng rào trống có thể đã đóng khối ngoài ở đây.
+                return content
+        if width:
+            return content
+    elif "\n```" in body or (markdown_only and language):
         return content
-    return m.group("body").strip()
+    return body.strip()
 
 
 def _source_turn(refs: Sequence[SourceRef], labels: dict[str, list[str]], instructions: str) -> str:
