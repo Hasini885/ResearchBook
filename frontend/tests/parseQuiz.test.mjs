@@ -49,3 +49,25 @@ test("true/false and five-option questions are kept in a mixed quiz", () => {
 test("a question that was cut off before its options ended is left out", () => {
   assert.deepEqual(parseQuiz("### Question 1. Which city?\nA. Huế\nB. Đà"), []);
 });
+
+test("a labelled answer wins over a sentence that comes before it", () => {
+  const [q] = parseQuiz(
+    `### Question 1. Which city?\n${OPTIONS}\n**Explanation:** The capital was moved in 1010 [1].\n` +
+      "Answer A is wrong because it was only founded later.\n**Answer:** C",
+  );
+  assert.equal(q.answer, "C");
+  assert.equal(
+    q.explanation,
+    "The capital was moved in 1010 [1].\nAnswer A is wrong because it was only founded later.",
+  );
+  const [v] = parseQuiz(`### Câu 1. Thành phố nào?\n${OPTIONS}\nĐáp án A sai vì được lập sau.\n**Đáp án:** B`);
+  assert.equal(v.answer, "B");
+  assert.equal(v.explanation, "Đáp án A sai vì được lập sau.");
+  assert.equal(v.options.at(-1).text, "Cần Thơ");
+});
+
+test("an answer without a colon is still read when it is the only one", () => {
+  const [q] = parseQuiz(`### Question 1. Which city?\n${OPTIONS}\n**Answer** C\nBecause of [1].`);
+  assert.equal(q.answer, "C");
+  assert.equal(q.explanation, "Because of [1].");
+});

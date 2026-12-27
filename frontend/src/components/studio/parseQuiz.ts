@@ -11,6 +11,15 @@ export interface QuizQuestion {
   explanation: string;
 }
 
+function findAnswerLine(lines: string[]): number {
+  const start = lines.findIndex((line) => line.trim());
+  const found = lines.flatMap((line, at) => {
+    const match = at > start ? line.trim().match(QUIZ_ANSWER) : null;
+    return match ? [{ at, labelled: /[:：]/.test(match[0]) }] : [];
+  });
+  return (found.find((line) => line.labelled) ?? found[0])?.at ?? -1;
+}
+
 export function parseQuiz(markdown: string): QuizQuestion[] {
   const blocks = markdown.replace(/\r\n/g, "\n").split(QUIZ_SPLIT);
   const out: QuizQuestion[] = [];
@@ -19,12 +28,13 @@ export function parseQuiz(markdown: string): QuizQuestion[] {
     const n = Number(blocks[i]);
     const body = blocks[i + 1] ?? "";
     const lines = body.split("\n");
+    const answerLine = findAnswerLine(lines);
     const qLines: string[] = [];
     const options: QuizQuestion["options"] = [];
     let answer: QuizQuestion["answer"] = null;
     const explain: string[] = [];
     let mode: "q" | "opt" | "exp" = "q";
-    for (const raw of lines) {
+    for (const [at, raw] of lines.entries()) {
       const line = raw.trim();
       if (!line) continue;
       // Dòng đầu tiên luôn là nội dung câu hỏi (kể cả khi mở đầu bằng "Giải thích…", "Explanation…").
@@ -32,9 +42,9 @@ export function parseQuiz(markdown: string): QuizQuestion[] {
       // Tiếng Trung có thể viết "A．" / "A、" / "A：" (dấu toàn khổ).
       const opt = line.match(/^(?:[-*]\s*)?\*{0,2}([A-F])\*{0,2}\s*[.)\]:．、：）]\s*(.+)$/);
       // Only the first answer counts: a later "Answer A is wrong because…" belongs to the explanation.
-      const ans = first || answer ? null : line.match(QUIZ_ANSWER);
+      const ans = first ? null : line.match(QUIZ_ANSWER);
       const exp = first ? null : line.match(QUIZ_EXPLAIN);
-      if (ans) {
+      if (ans && at === answerLine) {
         answer = ans[1].toUpperCase() as QuizKey;
         mode = "exp";
       } else if (exp) {
@@ -45,8 +55,9 @@ export function parseQuiz(markdown: string): QuizQuestion[] {
         mode = "opt";
       } else if (mode === "q") {
         qLines.push(line);
-      } else if (mode === "exp") {
+      } else if (mode === "exp" || ans) {
         explain.push(line);
+        mode = "exp";
       } else if (options.length) {
         options[options.length - 1].text += " " + line;
       }
